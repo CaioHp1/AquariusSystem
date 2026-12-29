@@ -1,4 +1,4 @@
-# AquariusSystem — Catálogo e Pedidos de Peixes Ornamentais
+# Aquarius Piscicultura — Catálogo e Pedidos de Peixes Ornamentais
 
 Aplicação web full-stack desenvolvida com **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **PostgreSQL (Neon) + Prisma** e autenticação via **cookie HTTP-only (JWT + bcryptjs)**.
 

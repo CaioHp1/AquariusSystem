@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AquariusSystem — Catálogo e Pedidos de Peixes Ornamentais",
+  title: "Aquarius Piscicultura — Catálogo e Pedidos de Peixes Ornamentais",
   description:
     "Sistema para gerenciamento de catálogo e pedidos de peixes ornamentais.",
 };

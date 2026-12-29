@@ -275,7 +275,7 @@ export function CatalogoClient({
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold leading-tight text-slate-900 sm:text-lg">
-                AquariusSystem
+                Aquarius Piscicultura
               </h1>
               <p className="hidden text-xs text-slate-500 sm:block">
                 Catálogo e Pedidos de Peixes Ornamentais

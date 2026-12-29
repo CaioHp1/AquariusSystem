@@ -176,7 +176,7 @@ export function PublicCatalogoClient({
             </div>
             <div className="min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-cyan-200">
-                AquariusSystem
+                Aquarius Piscicultura
               </span>
               <h1 className="truncate text-lg font-bold leading-tight sm:text-2xl">
                 {link.titulo || "Catálogo de Peixes Ornamentais"}

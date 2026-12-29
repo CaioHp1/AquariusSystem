@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Iniciando seed do banco AquariusSystem...");
+  console.log("Iniciando seed do banco Aquarius Piscicultura...");
 
   const [adminHash, clienteHash, inativoHash] = await Promise.all([
     bcrypt.hash("Admin@123", 10),
@@ -17,7 +17,7 @@ async function main() {
     where: { email: "admin@aquarius.com" },
     update: {},
     create: {
-      nome: "Administrador Aquarius",
+      nome: "Administrador Aquarius Piscicultura",
       email: "admin@aquarius.com",
       senhaHash: adminHash,
       perfil: "ADMIN",

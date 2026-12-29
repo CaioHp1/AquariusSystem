@@ -61,7 +61,7 @@ export function LoginForm({ initialError }: LoginFormProps) {
               <Fish className="h-7 w-7" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              AquariusSystem
+              Aquarius Piscicultura
             </h1>
             <p className="mt-1 text-sm text-slate-500">
               Catálogo e Pedidos de Peixes Ornamentais

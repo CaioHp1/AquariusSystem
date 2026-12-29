@@ -31,64 +31,119 @@ export async function POST(request: NextRequest) {
 
     const { atualizarExistentes, itens } = parsed.data;
 
-    const resultado = await prisma.$transaction(async (tx) => {
-      const existentes = await tx.peixe.findMany();
-      const mapaExistentes = new Map(
-        existentes.map((p) => [normalizarTexto(p.nome), p])
-      );
+    const existentes = await prisma.peixe.findMany({
+      select: { id: true, nome: true },
+    });
+    const mapaExistentes = new Map(
+      existentes.map((p) => [normalizarTexto(p.nome), p.id])
+    );
 
-      let criados = 0;
-      let atualizados = 0;
+    const paraCriar: Array<{
+      nome: string;
+      nomeCientifico: null;
+      tamanho: string;
+      preco: number;
+      estoque: number;
+      imagemUrl: string | null;
+      disponivel: boolean;
+    }> = [];
 
-      for (const item of itens) {
-        const chave = normalizarTexto(item.nome);
-        const encontrado = atualizarExistentes
-          ? mapaExistentes.get(chave)
-          : undefined;
+    const paraAtualizarMap = new Map<
+      number,
+      {
+        id: number;
+        nome: string;
+        preco: number;
+        disponivel: boolean;
+      }
+    >();
 
-        if (encontrado) {
-          const atualizado = await tx.peixe.update({
-            where: { id: encontrado.id },
-            data: {
-              nome: item.nome,
-              preco: roundMoney(item.preco),
-              disponivel: item.disponivel,
-            },
-          });
-          mapaExistentes.set(chave, atualizado);
-          atualizados++;
+    const novosPorChave = new Map<string, number>();
+
+    for (const item of itens) {
+      const chave = normalizarTexto(item.nome);
+      const idExistente = atualizarExistentes
+        ? mapaExistentes.get(chave)
+        : undefined;
+
+      if (idExistente !== undefined) {
+        paraAtualizarMap.set(idExistente, {
+          id: idExistente,
+          nome: item.nome,
+          preco: roundMoney(item.preco),
+          disponivel: item.disponivel,
+        });
+      } else {
+        const novoRegistro = {
+          nome: item.nome,
+          nomeCientifico: null,
+          tamanho: "",
+          preco: roundMoney(item.preco),
+          estoque: 0,
+          imagemUrl: item.imagemUrl ?? null,
+          disponivel: item.disponivel,
+        };
+
+        if (atualizarExistentes && novosPorChave.has(chave)) {
+          const idx = novosPorChave.get(chave)!;
+          paraCriar[idx] = novoRegistro;
         } else {
-          const criado = await tx.peixe.create({
-            data: {
-              nome: item.nome,
-              nomeCientifico: null,
-              tamanho: "",
-              preco: roundMoney(item.preco),
-              estoque: 0,
-              disponivel: item.disponivel,
-            },
-          });
-          mapaExistentes.set(chave, criado);
-          criados++;
+          novosPorChave.set(chave, paraCriar.length);
+          paraCriar.push(novoRegistro);
         }
       }
+    }
 
-      const peixes = await tx.peixe.findMany({
-        orderBy: [{ disponivel: "desc" }, { nome: "asc" }],
-        select: {
-          id: true,
-          nome: true,
-          preco: true,
-          imagemUrl: true,
-          disponivel: true,
-          atualizadoEm: true,
-        },
-      });
+    const paraAtualizar = Array.from(paraAtualizarMap.values());
 
-      return { criados, atualizados, peixes };
+    await prisma.$transaction(
+      async (tx) => {
+        // Insere todos os peixes novos em uma única query SQL (instantâneo no Neon)
+        if (paraCriar.length > 0) {
+          await tx.peixe.createMany({ data: paraCriar });
+        }
+
+        // Atualiza existentes em pequenos lotes paralelos
+        const BATCH_SIZE = 15;
+        for (let i = 0; i < paraAtualizar.length; i += BATCH_SIZE) {
+          const lote = paraAtualizar.slice(i, i + BATCH_SIZE);
+          await Promise.all(
+            lote.map((item) =>
+              tx.peixe.update({
+                where: { id: item.id },
+                data: {
+                  nome: item.nome,
+                  preco: item.preco,
+                  disponivel: item.disponivel,
+                },
+              })
+            )
+          );
+        }
+      },
+      { maxWait: 15000, timeout: 45000 }
+    );
+
+    const peixes = await prisma.peixe.findMany({
+      orderBy: [{ disponivel: "desc" }, { nome: "asc" }],
+      select: {
+        id: true,
+        nome: true,
+        preco: true,
+        imagemUrl: true,
+        disponivel: true,
+        atualizadoEm: true,
+      },
     });
 
-    return NextResponse.json(resultado, { status: 201 });
+    return NextResponse.json(
+      {
+        criados: paraCriar.length,
+        atualizados: paraAtualizar.length,
+        peixes,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Erro ao importar peixes:", error);
     return NextResponse.json(

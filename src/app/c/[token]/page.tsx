@@ -41,7 +41,7 @@ export default async function PublicCatalogoPage({
           </p>
           <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-aqua-700">
             <Fish className="h-4 w-4" />
-            AquariusSystem
+            Aquarius Piscicultura
           </div>
         </div>
       </main>
