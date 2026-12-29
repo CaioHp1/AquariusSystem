@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import { BotaoPdfPedido } from "@/components/BotaoPdfPedido";
 import type { StatusPedido } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
@@ -170,16 +171,37 @@ export default async function PedidoPublicoConfirmacaoPage({
             </div>
 
             {/* Ações */}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-              <Link
-                href={`/c/${cleanToken}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Voltar ao catálogo
-              </Link>
+            <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <BotaoPdfPedido
+                  pedido={{
+                    id: pedido.id,
+                    nomeCliente: pedido.nomeCliente,
+                    contatoCliente: pedido.contatoCliente,
+                    status,
+                    criadoEm: pedido.criadoEm.toISOString(),
+                    observacao: pedido.observacao,
+                    valorTotal: pedido.valorTotal,
+                    itens: pedido.itens.map((item) => ({
+                      quantidade: item.quantidade,
+                      precoUnitario: item.precoUnitario,
+                      peixe: { nome: item.peixe.nome },
+                    })),
+                  }}
+                  mostrarDescontoFinal={false}
+                  variant="primary"
+                  label="Baixar PDF do Pedido"
+                />
+                <Link
+                  href={`/c/${cleanToken}`}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Voltar ao catálogo
+                </Link>
+              </div>
 
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-aqua-700">
+              <div className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-aqua-700 sm:justify-end">
                 <Fish className="h-4 w-4" />
                 Aquarius Piscicultura
               </div>

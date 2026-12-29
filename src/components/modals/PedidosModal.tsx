@@ -13,6 +13,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { Modal } from "@/components/modals/Modal";
+import { BotaoPdfPedido } from "@/components/BotaoPdfPedido";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { PedidoDTO } from "@/types";
 import type { StatusPedido, TipoDescontoAdmin } from "@/lib/validators";
@@ -326,7 +327,12 @@ export function PedidosModal({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <BotaoPdfPedido
+                      pedido={pedido}
+                      mostrarDescontoFinal={isAdmin}
+                      label="PDF"
+                    />
                     {isAdmin ? (
                       <div className="flex items-center gap-2">
                         {atualizandoId === pedido.id && (
