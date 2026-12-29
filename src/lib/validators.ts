@@ -24,6 +24,24 @@ export const loginSchema = z.object({
     .min(1, "Informe a senha."),
 });
 
+const imagemUrlSchema = z
+  .string()
+  .trim()
+  .max(600000, "A imagem está muito grande. Tente outra foto.")
+  .optional()
+  .nullable()
+  .transform((v) => (v && v.length > 0 ? v : null))
+  .refine(
+    (v) =>
+      v === null ||
+      /^https?:\/\/.+/i.test(v) ||
+      /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v),
+    {
+      message:
+        "Imagem inválida. Envie uma foto PNG/JPG/WebP ou informe uma URL http(s).",
+    }
+  );
+
 export const peixeSchema = z.object({
   nome: z
     .string({ required_error: "Nome do peixe é obrigatório." })
@@ -48,6 +66,7 @@ export const peixeSchema = z.object({
     .positive("O valor deve ser maior que zero.")
     .max(100000, "Valor acima do limite permitido."),
   estoque: z.coerce.number().int().min(0).optional().default(0),
+  imagemUrl: imagemUrlSchema,
   disponivel: z.boolean().default(true),
 });
 

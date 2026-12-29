@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "@/components/modals/Modal";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { formatCurrency } from "@/lib/format";
 import type { LinkCatalogoPublicoDTO, PeixeCatalogoPublicoDTO } from "@/types";
 
@@ -35,6 +36,9 @@ export function PublicCatalogoClient({
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("disponiveis");
   const [quantidades, setQuantidades] = useState<Record<number, number>>({});
+  const [fotoZoom, setFotoZoom] = useState<{ src: string; alt: string } | null>(
+    null
+  );
 
   // Modal final de identificação do cliente e confirmação
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -162,35 +166,35 @@ export function PublicCatalogoClient({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-32">
+    <div className="min-h-screen bg-slate-50 pb-36 sm:pb-32">
       {/* Cabeçalho limpo do catálogo */}
       <header className="border-b border-aqua-100 bg-gradient-to-r from-aqua-900 via-aqua-800 to-cyan-900 text-white">
-        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
-              <Fish className="h-6 w-6 text-cyan-200" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur sm:h-11 sm:w-11">
+              <Fish className="h-5 w-5 text-cyan-200 sm:h-6 sm:w-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-cyan-200">
                 AquariusSystem
               </span>
-              <h1 className="text-xl font-bold leading-tight sm:text-2xl">
+              <h1 className="truncate text-lg font-bold leading-tight sm:text-2xl">
                 {link.titulo || "Catálogo de Peixes Ornamentais"}
               </h1>
             </div>
           </div>
 
           {link.mensagemBoasVindas && (
-            <p className="mt-3 max-w-2xl text-sm text-cyan-100/90">
+            <p className="mt-2.5 max-w-2xl text-xs text-cyan-100/90 sm:mt-3 sm:text-sm">
               {link.mensagemBoasVindas}
             </p>
           )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+      <main className="mx-auto max-w-5xl px-3 pt-4 sm:px-6 sm:pt-6">
         {/* Busca e filtro */}
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3.5">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -198,23 +202,23 @@ export function PublicCatalogoClient({
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar peixe pelo nome..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20 sm:py-2"
             />
             {busca && (
               <button
                 type="button"
                 onClick={() => setBusca("")}
                 aria-label="Limpar busca"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 hover:bg-slate-200/70"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-3 sm:justify-end">
             <span className="text-xs text-slate-500">
-              {totalDisponiveis} espécies disponíveis
+              {totalDisponiveis} disponíveis
             </span>
             <div className="inline-flex rounded-xl bg-slate-100 p-1">
               {(
@@ -227,7 +231,7 @@ export function PublicCatalogoClient({
                   key={op.value}
                   type="button"
                   onClick={() => setFiltro(op.value)}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:py-1 ${
                     filtro === op.value
                       ? "bg-white text-aqua-800 shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
@@ -240,8 +244,131 @@ export function PublicCatalogoClient({
           </div>
         </div>
 
-        {/* Tabela no modelo da planilha: Nome | Valor (R$) | Quantidade | Pedido (R$) */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* Lista Mobile-First em Cards (< md) */}
+        <div className="space-y-2.5 md:hidden">
+          {peixesFiltrados.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+              Nenhum peixe encontrado.
+            </div>
+          ) : (
+            peixesFiltrados.map((peixe) => {
+              const qty = quantidades[peixe.id] ?? 0;
+              const subtotal = Math.round(qty * peixe.preco * 100) / 100;
+
+              return (
+                <div
+                  key={peixe.id}
+                  className={`rounded-2xl border p-3.5 shadow-sm transition ${
+                    qty > 0
+                      ? "border-aqua-300 bg-aqua-50/55 ring-1 ring-aqua-200"
+                      : peixe.disponivel
+                      ? "border-slate-200 bg-white"
+                      : "border-slate-200 bg-slate-50/70 opacity-70"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {peixe.imagemUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFotoZoom({
+                            src: peixe.imagemUrl!,
+                            alt: peixe.nome,
+                          })
+                        }
+                        aria-label={`Ampliar foto de ${peixe.nome}`}
+                        className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 active:scale-95 transition"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={peixe.imagemUrl}
+                          alt={peixe.nome}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-aqua-50/70 text-aqua-400">
+                        <Fish className="h-6 w-6" />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold leading-snug text-slate-900">
+                        {peixe.nome}
+                      </p>
+                      <p className="mt-1 text-base font-bold text-aqua-700">
+                        {formatCurrency(peixe.preco)}{" "}
+                        <span className="text-[11px] font-normal text-slate-400">
+                          / un.
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5">
+                    {peixe.disponivel ? (
+                      <>
+                        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+                          <button
+                            type="button"
+                            disabled={qty <= 0}
+                            onClick={() => atualizarQuantidade(peixe, qty - 1)}
+                            aria-label={`Diminuir ${peixe.nome}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition active:bg-slate-200 disabled:opacity-35"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            min={0}
+                            value={qty === 0 ? "" : qty}
+                            placeholder="0"
+                            aria-label={`Quantidade de ${peixe.nome}`}
+                            onChange={(e) =>
+                              atualizarQuantidade(peixe, Number(e.target.value))
+                            }
+                            className="w-16 border-0 bg-transparent text-center text-base font-bold text-slate-900 outline-none placeholder:text-slate-300"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => atualizarQuantidade(peixe, qty + 1)}
+                            aria-label={`Aumentar ${peixe.nome}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-aqua-700 transition active:bg-aqua-100"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                            Subtotal
+                          </span>
+                          <span
+                            className={`text-sm font-bold ${
+                              qty > 0 ? "text-aqua-800" : "text-slate-300"
+                            }`}
+                          >
+                            {formatCurrency(subtotal)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-xs italic text-slate-400">
+                        Indisponível no momento
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Tabela Desktop (md+): Nome (com foto) | Valor (R$) | Quantidade | Pedido (R$) */}
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -278,8 +405,37 @@ export function PublicCatalogoClient({
                             : "bg-slate-50/40 text-slate-400"
                         }`}
                       >
-                        <td className="px-5 py-3 font-semibold text-slate-900">
-                          {peixe.nome}
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            {peixe.imagemUrl ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFotoZoom({
+                                    src: peixe.imagemUrl!,
+                                    alt: peixe.nome,
+                                  })
+                                }
+                                title="Clique para ampliar"
+                                className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 transition hover:scale-105"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={peixe.imagemUrl}
+                                  alt={peixe.nome}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover"
+                                />
+                              </button>
+                            ) : (
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-aqua-50/60 text-aqua-400">
+                                <Fish className="h-5 w-5" />
+                              </div>
+                            )}
+                            <span className="font-semibold text-slate-900">
+                              {peixe.nome}
+                            </span>
+                          </div>
                         </td>
 
                         <td className="whitespace-nowrap px-5 py-3 font-semibold text-slate-800">
@@ -302,6 +458,7 @@ export function PublicCatalogoClient({
                               </button>
                               <input
                                 type="number"
+                                inputMode="numeric"
                                 min={0}
                                 value={qty === 0 ? "" : qty}
                                 placeholder="0"
@@ -351,22 +508,25 @@ export function PublicCatalogoClient({
         </div>
       </main>
 
-      {/* Barra fixa resumida do pedido */}
+      {/* Barra fixa resumida do pedido (otimizada para polegar no celular) */}
       {resumo.itens.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-aqua-200 bg-white/95 shadow-2xl shadow-aqua-950/15 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-aqua-100 text-aqua-700">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-aqua-200 bg-white/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-aqua-950/15 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-3.5">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-aqua-100 text-aqua-700 sm:flex">
                 <ShoppingBag className="h-5 w-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 sm:text-sm sm:font-bold sm:text-slate-900">
                   {resumo.itens.length}{" "}
                   {resumo.itens.length === 1 ? "espécie" : "espécies"} •{" "}
                   {resumo.totalUnidades}{" "}
                   {resumo.totalUnidades === 1 ? "peixe" : "peixes"}
                 </p>
-                <p className="max-w-xs truncate text-xs text-slate-500">
+                <p className="text-lg font-bold leading-tight text-aqua-700 sm:hidden">
+                  {formatCurrency(resumo.valorTotal)}
+                </p>
+                <p className="hidden max-w-xs truncate text-xs text-slate-500 sm:block">
                   {resumo.itens
                     .map((i) => `${i.quantidade}× ${i.peixe.nome}`)
                     .join(", ")}
@@ -374,8 +534,8 @@ export function PublicCatalogoClient({
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="text-right">
+            <div className="flex shrink-0 items-center gap-4">
+              <div className="hidden text-right sm:block">
                 <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
                   Total
                 </span>
@@ -390,7 +550,7 @@ export function PublicCatalogoClient({
                   setErro(null);
                   setCheckoutOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-aqua-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98] hover:bg-aqua-700 sm:py-2.5"
               >
                 Finalizar Pedido
               </button>
@@ -414,7 +574,6 @@ export function PublicCatalogoClient({
           </div>
         )}
 
-        {/* Resumo dos itens */}
         <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Resumo do seu pedido
@@ -423,12 +582,12 @@ export function PublicCatalogoClient({
             {resumo.itens.map(({ peixe, quantidade }) => (
               <div
                 key={peixe.id}
-                className="flex items-center justify-between text-xs text-slate-700"
+                className="flex items-center justify-between gap-2 text-xs text-slate-700"
               >
-                <span>
+                <span className="min-w-0 truncate">
                   <strong>{quantidade}×</strong> {peixe.nome}
                 </span>
-                <span className="font-semibold text-slate-900">
+                <span className="shrink-0 font-semibold text-slate-900">
                   {formatCurrency(quantidade * peixe.preco)}
                 </span>
               </div>
@@ -480,7 +639,8 @@ export function PublicCatalogoClient({
               <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="cliente-contato"
-                type="text"
+                type="tel"
+                inputMode="tel"
                 maxLength={60}
                 value={contatoCliente}
                 onChange={(e) => setContatoCliente(e.target.value)}
@@ -514,14 +674,14 @@ export function PublicCatalogoClient({
               type="button"
               disabled={enviando}
               onClick={() => setCheckoutOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Voltar
             </button>
             <button
               type="submit"
               disabled={enviando}
-              className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
             >
               {enviando ? (
                 <>
@@ -538,6 +698,12 @@ export function PublicCatalogoClient({
           </div>
         </form>
       </Modal>
+
+      <ImageLightbox
+        src={fotoZoom?.src ?? null}
+        alt={fotoZoom?.alt ?? ""}
+        onClose={() => setFotoZoom(null)}
+      />
     </div>
   );
 }

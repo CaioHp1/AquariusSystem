@@ -68,24 +68,24 @@ export default async function PedidoPublicoConfirmacaoPage({
   const status = pedido.status as StatusPedido;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-aqua-50 via-slate-50 to-cyan-100/40 px-4 py-10">
+    <main className="min-h-screen bg-gradient-to-br from-aqua-50 via-slate-50 to-cyan-100/40 px-3 py-6 sm:px-4 sm:py-10">
       <div className="mx-auto max-w-xl">
         <div className="overflow-hidden rounded-2xl border border-aqua-100 bg-white shadow-xl shadow-aqua-950/5">
           {/* Topo de confirmação */}
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-7 text-center text-white">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/20 backdrop-blur">
-              <CheckCircle2 className="h-8 w-8 text-white" />
+          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-6 text-center text-white sm:px-6 sm:py-7">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/20 backdrop-blur sm:h-14 sm:w-14">
+              <CheckCircle2 className="h-7 w-7 text-white sm:h-8 sm:w-8" />
             </div>
-            <h1 className="text-2xl font-bold">
+            <h1 className="text-xl font-bold sm:text-2xl">
               Pedido #{pedido.id} registrado!
             </h1>
-            <p className="mt-1 text-sm text-emerald-50">
+            <p className="mt-1 text-xs text-emerald-50 sm:text-sm">
               Obrigado, <strong>{pedido.nomeCliente}</strong>! Seu pedido foi
               recebido e já está registrado.
             </p>
           </div>
 
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {/* Dados do pedido */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>

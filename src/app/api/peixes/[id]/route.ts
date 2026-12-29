@@ -45,6 +45,7 @@ export async function PATCH(
       data: {
         ...(data.nome !== undefined ? { nome: data.nome } : {}),
         ...(data.preco !== undefined ? { preco: roundMoney(data.preco) } : {}),
+        ...(data.imagemUrl !== undefined ? { imagemUrl: data.imagemUrl } : {}),
         ...(data.disponivel !== undefined
           ? { disponivel: data.disponivel }
           : {}),
@@ -53,6 +54,7 @@ export async function PATCH(
         id: true,
         nome: true,
         preco: true,
+        imagemUrl: true,
         disponivel: true,
         atualizadoEm: true,
       },
@@ -102,6 +104,7 @@ export async function DELETE(
           id: true,
           nome: true,
           preco: true,
+          imagemUrl: true,
           disponivel: true,
           atualizadoEm: true,
         },

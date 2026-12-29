@@ -14,6 +14,7 @@ export interface PeixeDTO {
   id: number;
   nome: string;
   preco: number;
+  imagemUrl: string | null;
   disponivel: boolean;
   atualizadoEm: string;
 }
@@ -22,6 +23,7 @@ export interface PeixeCatalogoPublicoDTO {
   id: number;
   nome: string;
   preco: number;
+  imagemUrl: string | null;
   disponivel: boolean;
 }
 

@@ -27,6 +27,7 @@ import { PedidosModal } from "@/components/modals/PedidosModal";
 import { UsuariosModal } from "@/components/modals/UsuariosModal";
 import { LinksModal } from "@/components/modals/LinksModal";
 import { ImportarPeixesModal } from "@/components/modals/ImportarPeixesModal";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import type { PedidoDTO, PeixeDTO, UsuarioResumo } from "@/types";
 
 interface CatalogoClientProps {
@@ -46,6 +47,9 @@ export function CatalogoClient({
   const [peixes, setPeixes] = useState<PeixeDTO[]>(initialPeixes);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroDisponibilidade>("todos");
+  const [fotoZoom, setFotoZoom] = useState<{ src: string; alt: string } | null>(
+    null
+  );
 
   // Seleção de pedido do cliente logado: peixeId -> quantidade
   const [quantidades, setQuantidades] = useState<Record<number, number>>({});
@@ -262,15 +266,15 @@ export function CatalogoClient({
 
   return (
     <div className="min-h-screen bg-slate-50 pb-32">
-      {/* Cabeçalho */}
+      {/* Cabeçalho responsivo */}
       <header className="sticky top-0 z-30 border-b border-aqua-100 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-aqua-500 to-aqua-700 text-white shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-aqua-500 to-aqua-700 text-white shadow-sm sm:h-10 sm:w-10">
               <Fish className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-base font-bold leading-tight text-slate-900 sm:text-lg">
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold leading-tight text-slate-900 sm:text-lg">
                 AquariusSystem
               </h1>
               <p className="hidden text-xs text-slate-500 sm:block">
@@ -279,7 +283,7 @@ export function CatalogoClient({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-2 text-right">
               <div className="hidden sm:block">
                 <p className="text-sm font-semibold leading-tight text-slate-800">
@@ -302,7 +306,7 @@ export function CatalogoClient({
               type="button"
               onClick={() => void handleLogout()}
               disabled={saindo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 sm:px-3"
             >
               {saindo ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -315,10 +319,10 @@ export function CatalogoClient({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+      <main className="mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-6">
         {/* Confirmação visual do pedido enviado */}
         {ultimoPedido && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-emerald-900 shadow-sm sm:mb-5 sm:px-5 sm:py-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               <div>
@@ -356,7 +360,7 @@ export function CatalogoClient({
         {erroGeral && (
           <div
             role="alert"
-            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+            className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:mb-5"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -373,7 +377,7 @@ export function CatalogoClient({
         )}
 
         {mensagemSucesso && (
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-aqua-200 bg-aqua-50 px-4 py-3 text-sm text-aqua-900">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-aqua-200 bg-aqua-50 px-4 py-3 text-sm text-aqua-900 sm:mb-5">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-aqua-600" />
               <span>{mensagemSucesso}</span>
@@ -388,79 +392,77 @@ export function CatalogoClient({
           </div>
         )}
 
-        {/* Barra de título e ações por perfil */}
-        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        {/* Barra de título e ações (grade 2 colunas no celular para Admin) */}
+        <div className="mb-4 flex flex-col justify-between gap-3 sm:mb-5 sm:gap-4 lg:flex-row lg:items-center">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
               Catálogo de Peixes Ornamentais
             </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
               {totalDisponiveis} de {peixes.length} espécies disponíveis
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {isAdmin ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setLinksModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-aqua-200 bg-aqua-50/70 px-3.5 py-2 text-sm font-semibold text-aqua-800 shadow-sm transition hover:bg-aqua-100/80"
-                >
-                  <Link2 className="h-4 w-4 text-aqua-600" />
-                  Links de Clientes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUsuariosModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
-                >
-                  <Users className="h-4 w-4 text-aqua-600" />
-                  Usuários
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPedidosModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
-                >
-                  <ClipboardList className="h-4 w-4 text-aqua-600" />
-                  Pedidos
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImportarModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-sm font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100/80"
-                >
-                  <Upload className="h-4 w-4 text-emerald-600" />
-                  Importar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPeixeEditando(null);
-                    setPeixeModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-aqua-700"
-                >
-                  <Plus className="h-4 w-4" />
-                  Novo Peixe
-                </button>
-              </>
-            ) : (
+          {isAdmin ? (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <button
+                type="button"
+                onClick={() => setLinksModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-aqua-200 bg-aqua-50/70 px-3 py-2.5 text-xs font-semibold text-aqua-800 shadow-sm transition hover:bg-aqua-100/80 sm:px-3.5 sm:py-2 sm:text-sm"
+              >
+                <Link2 className="h-4 w-4 text-aqua-600" />
+                Links
+              </button>
               <button
                 type="button"
                 onClick={() => setPedidosModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 sm:px-3.5 sm:py-2 sm:text-sm"
               >
                 <ClipboardList className="h-4 w-4 text-aqua-600" />
-                Meus Pedidos
+                Pedidos
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={() => setImportarModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100/80 sm:px-3.5 sm:py-2 sm:text-sm"
+              >
+                <Upload className="h-4 w-4 text-emerald-600" />
+                Importar
+              </button>
+              <button
+                type="button"
+                onClick={() => setUsuariosModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 sm:px-3.5 sm:py-2 sm:text-sm"
+              >
+                <Users className="h-4 w-4 text-aqua-600" />
+                Usuários
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPeixeEditando(null);
+                  setPeixeModalOpen(true);
+                }}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-aqua-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-aqua-700 sm:col-auto sm:py-2"
+              >
+                <Plus className="h-4 w-4" />
+                Novo Peixe
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPedidosModalOpen(true)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 sm:w-auto sm:py-2"
+            >
+              <ClipboardList className="h-4 w-4 text-aqua-600" />
+              Meus Pedidos
+            </button>
+          )}
         </div>
 
         {/* Busca e Filtro */}
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3.5">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -468,7 +470,7 @@ export function CatalogoClient({
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar peixe pelo nome..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20 sm:py-2"
             />
             {busca && (
               <button
@@ -477,13 +479,13 @@ export function CatalogoClient({
                 aria-label="Limpar busca"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
 
           <div
-            className="inline-flex rounded-xl bg-slate-100 p-1"
+            className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 sm:inline-flex"
             role="group"
             aria-label="Filtrar por disponibilidade"
           >
@@ -498,7 +500,7 @@ export function CatalogoClient({
                 key={opcao.value}
                 type="button"
                 onClick={() => setFiltro(opcao.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
                   filtro === opcao.value
                     ? "bg-white text-aqua-800 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
@@ -510,8 +512,189 @@ export function CatalogoClient({
           </div>
         </div>
 
-        {/* Tabela limpa: apenas Nome e Valor (R$) */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* Cards Mobile-First (< md) */}
+        <div className="space-y-2.5 md:hidden">
+          {peixesFiltrados.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+              Nenhum peixe encontrado com os filtros informados.
+            </div>
+          ) : (
+            peixesFiltrados.map((peixe) => {
+              const qty = quantidades[peixe.id] ?? 0;
+              const subtotal = Math.round(qty * peixe.preco * 100) / 100;
+
+              return (
+                <div
+                  key={peixe.id}
+                  className={`rounded-2xl border p-3.5 shadow-sm transition ${
+                    qty > 0
+                      ? "border-aqua-300 bg-aqua-50/55"
+                      : peixe.disponivel
+                      ? "border-slate-200 bg-white"
+                      : "border-slate-200 bg-slate-50/60"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {peixe.imagemUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFotoZoom({
+                            src: peixe.imagemUrl!,
+                            alt: peixe.nome,
+                          })
+                        }
+                        className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={peixe.imagemUrl}
+                          alt={peixe.nome}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-aqua-50/70 text-aqua-400">
+                        <Fish className="h-6 w-6" />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-bold leading-snug text-slate-900">
+                          {peixe.nome}
+                        </p>
+                        {isAdmin && (
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              peixe.disponivel
+                                ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                                : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200"
+                            }`}
+                          >
+                            {peixe.disponivel ? "Disponível" : "Indisponível"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-base font-bold text-aqua-700">
+                        {formatCurrency(peixe.preco)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isAdmin ? (
+                    <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPeixeEditando(peixe);
+                          setPeixeModalOpen(true);
+                        }}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 active:bg-slate-100"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-aqua-600" />
+                        Editar / Foto
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={acaoLinhaId === peixe.id}
+                        onClick={() =>
+                          void handleAlternarDisponibilidade(peixe)
+                        }
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold disabled:opacity-50 ${
+                          peixe.disponivel
+                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                        {peixe.disponivel ? "Desativar" : "Ativar"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={acaoLinhaId === peixe.id}
+                        onClick={() => void handleRemoverPeixe(peixe)}
+                        aria-label={`Remover ${peixe.nome}`}
+                        className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 p-2 text-rose-700 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5">
+                      {peixe.disponivel ? (
+                        <>
+                          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+                            <button
+                              type="button"
+                              disabled={qty <= 0}
+                              onClick={() =>
+                                atualizarQuantidade(peixe, qty - 1)
+                              }
+                              aria-label={`Diminuir ${peixe.nome}`}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 disabled:opacity-35"
+                            >
+                              <Minus className="h-4 w-4" />
+                            </button>
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              min={0}
+                              value={qty === 0 ? "" : qty}
+                              placeholder="0"
+                              aria-label={`Quantidade de ${peixe.nome}`}
+                              onChange={(e) =>
+                                atualizarQuantidade(
+                                  peixe,
+                                  Number(e.target.value)
+                                )
+                              }
+                              className="w-16 border-0 bg-transparent text-center text-base font-bold text-slate-900 outline-none placeholder:text-slate-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                atualizarQuantidade(peixe, qty + 1)
+                              }
+                              aria-label={`Aumentar ${peixe.nome}`}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-aqua-700"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          </div>
+
+                          <div className="text-right">
+                            <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                              Subtotal
+                            </span>
+                            <span
+                              className={`text-sm font-bold ${
+                                qty > 0 ? "text-aqua-800" : "text-slate-300"
+                              }`}
+                            >
+                              {formatCurrency(subtotal)}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-xs italic text-slate-400">
+                          Indisponível
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Tabela Desktop (md+): Nome (com foto) e Valor (R$) */}
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -557,8 +740,37 @@ export function CatalogoClient({
                             : "bg-slate-50/40 text-slate-500"
                         }`}
                       >
-                        <td className="px-5 py-3 font-semibold text-slate-900">
-                          {peixe.nome}
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            {peixe.imagemUrl ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFotoZoom({
+                                    src: peixe.imagemUrl!,
+                                    alt: peixe.nome,
+                                  })
+                                }
+                                title="Clique para ampliar"
+                                className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 transition hover:scale-105"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={peixe.imagemUrl}
+                                  alt={peixe.nome}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover"
+                                />
+                              </button>
+                            ) : (
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-aqua-50/60 text-aqua-400">
+                                <Fish className="h-5 w-5" />
+                              </div>
+                            )}
+                            <span className="font-semibold text-slate-900">
+                              {peixe.nome}
+                            </span>
+                          </div>
                         </td>
 
                         <td className="whitespace-nowrap px-5 py-3 font-semibold text-slate-800">
@@ -589,7 +801,7 @@ export function CatalogoClient({
                                     setPeixeEditando(peixe);
                                     setPeixeModalOpen(true);
                                   }}
-                                  title="Editar peixe"
+                                  title="Editar peixe e foto"
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                                 >
                                   <Edit3 className="h-3.5 w-3.5 text-aqua-600" />
@@ -647,6 +859,7 @@ export function CatalogoClient({
                                   </button>
                                   <input
                                     type="number"
+                                    inputMode="numeric"
                                     min={0}
                                     value={qty === 0 ? "" : qty}
                                     placeholder="0"
@@ -700,11 +913,11 @@ export function CatalogoClient({
 
       {/* Painel resumido fixo para finalização de pedido (CLIENTE logado) */}
       {!isAdmin && resumoPedido.itens.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-aqua-200 bg-white/95 shadow-2xl shadow-aqua-950/15 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-aqua-200 bg-white/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-aqua-950/15 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-aqua-100 text-aqua-700">
+                <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-aqua-100 text-aqua-700 sm:flex">
                   <ShoppingBag className="h-5 w-5" />
                 </div>
                 <div>
@@ -846,6 +1059,12 @@ export function CatalogoClient({
           }}
         />
       )}
+
+      <ImageLightbox
+        src={fotoZoom?.src ?? null}
+        alt={fotoZoom?.alt ?? ""}
+        onClose={() => setFotoZoom(null)}
+      />
     </div>
   );
 }

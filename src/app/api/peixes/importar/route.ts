@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
           id: true,
           nome: true,
           preco: true,
+          imagemUrl: true,
           disponivel: true,
           atualizadoEm: true,
         },

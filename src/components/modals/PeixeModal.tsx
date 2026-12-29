@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Loader2, AlertCircle } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  AlertCircle,
+  Camera,
+  Image as ImageIcon,
+  Link as LinkIcon,
+  Loader2,
+  Trash2,
+} from "lucide-react";
 import { Modal } from "@/components/modals/Modal";
+import { comprimirImagemParaDataUrl } from "@/lib/imageUtils";
 import type { PeixeDTO } from "@/types";
 
 interface PeixeModalProps {
@@ -19,9 +27,14 @@ export function PeixeModal({
   onSaved,
 }: PeixeModalProps) {
   const isEdit = Boolean(peixe);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [nome, setNome] = useState("");
   const [preco, setPreco] = useState("");
+  const [imagemUrl, setImagemUrl] = useState<string | null>(null);
+  const [mostrarUrlInput, setMostrarUrlInput] = useState(false);
+  const [urlManual, setUrlManual] = useState("");
+  const [processandoFoto, setProcessandoFoto] = useState(false);
   const [disponivel, setDisponivel] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -29,16 +42,45 @@ export function PeixeModal({
   useEffect(() => {
     if (!open) return;
     setErro(null);
+    setMostrarUrlInput(false);
+    setProcessandoFoto(false);
     if (peixe) {
       setNome(peixe.nome);
       setPreco(String(peixe.preco));
+      setImagemUrl(peixe.imagemUrl ?? null);
+      setUrlManual(
+        peixe.imagemUrl && /^https?:\/\//i.test(peixe.imagemUrl)
+          ? peixe.imagemUrl
+          : ""
+      );
       setDisponivel(peixe.disponivel);
     } else {
       setNome("");
       setPreco("");
+      setImagemUrl(null);
+      setUrlManual("");
       setDisponivel(true);
     }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }, [open, peixe]);
+
+  async function handleSelecionarArquivo(file: File) {
+    setErro(null);
+    setProcessandoFoto(true);
+    try {
+      const dataUrl = await comprimirImagemParaDataUrl(file);
+      setImagemUrl(dataUrl);
+      setUrlManual("");
+      setMostrarUrlInput(false);
+    } catch (err) {
+      setErro(
+        err instanceof Error ? err.message : "Erro ao processar a foto."
+      );
+    } finally {
+      setProcessandoFoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +97,11 @@ export function PeixeModal({
       return;
     }
 
+    const imagemFinal =
+      mostrarUrlInput && urlManual.trim()
+        ? urlManual.trim()
+        : imagemUrl;
+
     setSalvando(true);
     try {
       const url = isEdit && peixe ? `/api/peixes/${peixe.id}` : "/api/peixes";
@@ -66,6 +113,7 @@ export function PeixeModal({
         body: JSON.stringify({
           nome: nome.trim(),
           preco: precoNum,
+          imagemUrl: imagemFinal,
           disponivel,
         }),
       });
@@ -93,8 +141,8 @@ export function PeixeModal({
       title={isEdit ? "Editar Peixe" : "Novo Peixe"}
       subtitle={
         isEdit
-          ? "Atualize o nome, valor ou disponibilidade."
-          : "Informe o nome e o valor unitário do peixe."
+          ? "Atualize o nome, valor, foto ou disponibilidade."
+          : "Informe o nome, valor e foto opcional do peixe."
       }
       maxWidthClass="max-w-md"
     >
@@ -106,6 +154,101 @@ export function PeixeModal({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Foto do Peixe */}
+        <div>
+          <span className="mb-1.5 block text-sm font-medium text-slate-700">
+            Foto do peixe{" "}
+            <span className="font-normal text-slate-400">(opcional)</span>
+          </span>
+
+          <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {processandoFoto ? (
+                <Loader2 className="h-6 w-6 animate-spin text-aqua-600" />
+              ) : imagemUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={imagemUrl}
+                  alt={nome || "Prévia do peixe"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="h-7 w-7 text-slate-300" />
+              )}
+            </div>
+
+            <div className="flex flex-1 flex-col gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleSelecionarArquivo(file);
+                }}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={processandoFoto}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {imagemUrl ? "Trocar foto" : "Enviar foto"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMostrarUrlInput((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                >
+                  <LinkIcon className="h-3.5 w-3.5" />
+                  URL
+                </button>
+
+                {imagemUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImagemUrl(null);
+                      setUrlManual("");
+                    }}
+                    title="Remover foto"
+                    className="inline-flex items-center rounded-xl border border-rose-200 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Foto da galeria, câmera ou link da internet (otimizada
+                automaticamente).
+              </p>
+            </div>
+          </div>
+
+          {mostrarUrlInput && (
+            <div className="mt-2 flex gap-2">
+              <input
+                type="url"
+                value={urlManual}
+                onChange={(e) => {
+                  setUrlManual(e.target.value);
+                  if (/^https?:\/\/.+/i.test(e.target.value.trim())) {
+                    setImagemUrl(e.target.value.trim());
+                  }
+                }}
+                placeholder="https://exemplo.com/foto-peixe.jpg"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+              />
+            </div>
+          )}
+        </div>
+
         <div>
           <label
             htmlFor="peixe-nome"
@@ -120,7 +263,7 @@ export function PeixeModal({
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             placeholder="Ex.: AURATUS AZUL MD"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
           />
         </div>
 
@@ -134,13 +277,14 @@ export function PeixeModal({
           <input
             id="peixe-preco"
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0.01"
             required
             value={preco}
             onChange={(e) => setPreco(e.target.value)}
             placeholder="0.00"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
           />
         </div>
 
@@ -165,14 +309,14 @@ export function PeixeModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={salvando}
-            className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
+            disabled={salvando || processandoFoto}
+            className="inline-flex items-center gap-2 rounded-xl bg-aqua-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
           >
             {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
             {isEdit ? "Salvar alterações" : "Cadastrar peixe"}

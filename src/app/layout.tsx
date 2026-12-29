@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -7,7 +7,14 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "AquariusSystem — Catálogo e Pedidos de Peixes Ornamentais",
   description:
-    "Sistema interno para gerenciamento de catálogo e pedidos de peixes ornamentais.",
+    "Sistema para gerenciamento de catálogo e pedidos de peixes ornamentais.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: "#285e70",
 };
 
 export default function RootLayout({

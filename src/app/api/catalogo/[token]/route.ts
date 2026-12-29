@@ -65,6 +65,7 @@ export async function GET(
         id: p.id,
         nome: p.nome,
         preco: precos.precoFinal,
+        imagemUrl: p.imagemUrl,
         disponivel: p.disponivel,
       };
     });

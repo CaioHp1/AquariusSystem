@@ -19,6 +19,7 @@ export default async function HomePage() {
       id: true,
       nome: true,
       preco: true,
+      imagemUrl: true,
       disponivel: true,
       atualizadoEm: true,
     },
@@ -28,6 +29,7 @@ export default async function HomePage() {
     id: p.id,
     nome: p.nome,
     preco: p.preco,
+    imagemUrl: p.imagemUrl,
     disponivel: p.disponivel,
     atualizadoEm: p.atualizadoEm.toISOString(),
   }));

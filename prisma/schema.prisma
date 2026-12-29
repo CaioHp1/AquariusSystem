@@ -26,6 +26,7 @@ model Peixe {
   tamanho        String       @default("")
   preco          Float
   estoque        Int          @default(0)
+  imagemUrl      String?
   disponivel     Boolean      @default(true)
   atualizadoEm   DateTime     @updatedAt
 
