@@ -338,8 +338,18 @@ export const atualizarUsuarioSchema = z
   .object({
     ativo: z.boolean().optional(),
     perfil: z.enum(["ADMIN", "CLIENTE"]).optional(),
-    nome: z.string().trim().min(2).max(120).optional(),
-    senha: z.string().min(6).max(100).optional(),
+    nome: z.string().trim().min(2, "Nome deve ter pelo menos 2 caracteres.").max(120).optional(),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Informe um e-mail válido.")
+      .optional(),
+    senha: z
+      .string()
+      .min(6, "A nova senha deve ter pelo menos 6 caracteres.")
+      .max(100)
+      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Nenhum campo informado para atualização.",

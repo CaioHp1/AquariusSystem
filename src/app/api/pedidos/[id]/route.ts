@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
+import { notificarAtualizacaoPedido } from "@/lib/email";
 import {
   atualizarPedidoAdminSchema,
   roundMoney,
@@ -209,6 +210,22 @@ export async function PATCH(
         },
       });
     });
+
+    const mudancas: string[] = [];
+    if (novoStatus !== undefined) {
+      mudancas.push(`Status alterado para ${novoStatus}`);
+    }
+    if (itensEditados !== undefined) {
+      mudancas.push("Itens ou quantidades ajustados");
+    }
+    if (
+      descontoAdminTipo !== undefined ||
+      descontoAdminValor !== undefined
+    ) {
+      mudancas.push("Desconto final atualizado");
+    }
+
+    await notificarAtualizacaoPedido(pedidoAtualizado, mudancas);
 
     return NextResponse.json({ pedido: pedidoAtualizado });
   } catch (error) {

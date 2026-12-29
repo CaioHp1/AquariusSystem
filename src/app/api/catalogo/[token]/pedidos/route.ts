@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calcularPrecoComDesconto, isLinkExpirado } from "@/lib/pricing";
+import { notificarNovoPedido } from "@/lib/email";
 import { criarPedidoPublicoSchema, roundMoney } from "@/lib/validators";
 
 class PublicOrderError extends Error {
@@ -144,6 +145,12 @@ export async function POST(
           },
         },
         include: {
+          linkCatalogo: {
+            select: {
+              titulo: true,
+              nomeReferencia: true,
+            },
+          },
           itens: {
             include: {
               peixe: {
@@ -157,6 +164,8 @@ export async function POST(
         },
       });
     });
+
+    await notificarNovoPedido(pedidoCriado);
 
     return NextResponse.json({ pedido: pedidoCriado }, { status: 201 });
   } catch (error) {

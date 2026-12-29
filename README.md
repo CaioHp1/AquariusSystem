@@ -44,6 +44,11 @@ Aplicação web full-stack desenvolvida com **Next.js (App Router)**, **TypeScri
 3. Em **Environment Variables**, adicione **2 variáveis**:
    - `DATABASE_URL` → cole a URL do Neon copiada no Passo 1.
    - `JWT_SECRET` → crie uma senha secreta longa (ex.: `aquarius-prod-9823748923-segredo-forte`).
+   - *(Para receber notificações de pedidos por e-mail via Gmail)*:
+     - `SMTP_USER` → seu Gmail (ex.: `seuemail@gmail.com`)
+     - `SMTP_PASS` → sua **Senha de App** do Google (16 letras, gerada em *Conta Google → Segurança → Verificação em duas etapas → Senhas de app*)
+     - `NOTIFY_EMAIL` → e-mail onde deseja receber os avisos (se omitir, envia automaticamente para os Admins com e-mail real)
+   - *(Alternativa ao Gmail)*: `RESEND_API_KEY` (conta gratuita em [resend.com](https://resend.com))
    - *(Opcional)* `GEMINI_API_KEY` → se quiser leitura de fotos complexas com Gemini Vision.
 4. Clique em **Deploy** e aguarde ~1–2 minutos.
 

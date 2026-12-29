@@ -60,16 +60,30 @@ export async function PATCH(
       );
     }
 
+    if (data.email && data.email !== existente.email) {
+      const emUso = await prisma.usuario.findUnique({
+        where: { email: data.email },
+      });
+      if (emUso) {
+        return NextResponse.json(
+          { error: "Já existe outro usuário cadastrado com este e-mail." },
+          { status: 409 }
+        );
+      }
+    }
+
     const updateData: {
       ativo?: boolean;
       perfil?: string;
       nome?: string;
+      email?: string;
       senhaHash?: string;
     } = {};
 
     if (data.ativo !== undefined) updateData.ativo = data.ativo;
     if (data.perfil !== undefined) updateData.perfil = data.perfil;
     if (data.nome !== undefined) updateData.nome = data.nome;
+    if (data.email !== undefined) updateData.email = data.email;
     if (data.senha !== undefined) {
       updateData.senhaHash = await bcrypt.hash(data.senha, 10);
     }

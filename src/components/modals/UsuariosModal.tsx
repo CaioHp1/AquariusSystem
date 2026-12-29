@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  Edit3,
   Loader2,
+  Mail,
+  Send,
   Shield,
   UserCheck,
   UserPlus,
@@ -20,6 +23,12 @@ interface UsuariosModalProps {
   currentUserId: number;
 }
 
+interface StatusEmailInfo {
+  configurado: boolean;
+  provedor: "smtp" | "resend" | null;
+  destinatarios: string[];
+}
+
 export function UsuariosModal({
   open,
   onClose,
@@ -30,27 +39,41 @@ export function UsuariosModal({
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
   const [atualizandoId, setAtualizandoId] = useState<number | null>(null);
 
-  // Campos do formulário de novo usuário
+  // Status de e-mail / teste
+  const [emailInfo, setEmailInfo] = useState<StatusEmailInfo | null>(null);
+  const [testandoEmail, setTestandoEmail] = useState(false);
+
+  // Campos do formulário (criar ou editar)
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [perfil, setPerfil] = useState<PerfilUsuario>("CLIENTE");
+  const [perfil, setPerfil] = useState<PerfilUsuario>("ADMIN");
   const [ativo, setAtivo] = useState(true);
   const [salvando, setSalvando] = useState(false);
 
-  const carregarUsuarios = useCallback(async () => {
+  const carregarDados = useCallback(async () => {
     setCarregando(true);
     setErro(null);
     try {
-      const response = await fetch("/api/usuarios", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setErro(data.error || "Não foi possível carregar os usuários.");
+      const [resUsers, resEmail] = await Promise.all([
+        fetch("/api/usuarios", { cache: "no-store" }),
+        fetch("/api/admin/email-teste", { cache: "no-store" }),
+      ]);
+
+      const dataUsers = await resUsers.json().catch(() => ({}));
+      if (!resUsers.ok) {
+        setErro(dataUsers.error || "Não foi possível carregar os usuários.");
         return;
       }
-      setUsuarios(data.usuarios ?? []);
+      setUsuarios(dataUsers.usuarios ?? []);
+
+      if (resEmail.ok) {
+        const dataEmail = await resEmail.json().catch(() => null);
+        if (dataEmail) setEmailInfo(dataEmail);
+      }
     } catch {
       setErro("Erro de conexão ao carregar usuários.");
     } finally {
@@ -62,51 +85,113 @@ export function UsuariosModal({
     if (open) {
       setSucesso(null);
       setErro(null);
-      void carregarUsuarios();
+      setMostrarForm(false);
+      setEditandoId(null);
+      void carregarDados();
     }
-  }, [open, carregarUsuarios]);
+  }, [open, carregarDados]);
 
-  async function handleCriarUsuario(event: FormEvent<HTMLFormElement>) {
+  function abrirNovoUsuario() {
+    setErro(null);
+    setSucesso(null);
+    setEditandoId(null);
+    setNome("");
+    setEmail("");
+    setSenha("");
+    setPerfil("ADMIN");
+    setAtivo(true);
+    setMostrarForm(true);
+  }
+
+  function abrirEdicao(usuario: UsuarioResumo) {
+    setErro(null);
+    setSucesso(null);
+    setEditandoId(usuario.id);
+    setNome(usuario.nome);
+    setEmail(usuario.email);
+    setSenha("");
+    setPerfil(usuario.perfil);
+    setAtivo(usuario.ativo);
+    setMostrarForm(true);
+  }
+
+  async function handleSalvarUsuario(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErro(null);
     setSucesso(null);
 
-    if (senha.length < 6) {
+    if (!editandoId && senha.length < 6) {
       setErro("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+
+    if (editandoId && senha.length > 0 && senha.length < 6) {
+      setErro("A nova senha deve ter pelo menos 6 caracteres.");
       return;
     }
 
     setSalvando(true);
     try {
-      const response = await fetch("/api/usuarios", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      if (editandoId) {
+        const payload: Record<string, unknown> = {
           nome: nome.trim(),
           email: email.trim().toLowerCase(),
-          senha,
           perfil,
           ativo,
-        }),
-      });
+        };
+        if (senha.length > 0) {
+          payload.senha = senha;
+        }
 
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setErro(data.error || "Não foi possível cadastrar o usuário.");
-        setSalvando(false);
-        return;
+        const response = await fetch(`/api/usuarios/${editandoId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setErro(data.error || "Não foi possível atualizar o usuário.");
+          setSalvando(false);
+          return;
+        }
+
+        setUsuarios((prev) =>
+          prev.map((u) => (u.id === editandoId ? data.usuario : u))
+        );
+        setMostrarForm(false);
+        setEditandoId(null);
+        setSucesso(`Usuário "${data.usuario.nome}" atualizado com sucesso.`);
+        void carregarDados();
+      } else {
+        const response = await fetch("/api/usuarios", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nome: nome.trim(),
+            email: email.trim().toLowerCase(),
+            senha,
+            perfil,
+            ativo,
+          }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setErro(data.error || "Não foi possível cadastrar o usuário.");
+          setSalvando(false);
+          return;
+        }
+
+        setUsuarios((prev) => [...prev, data.usuario]);
+        setMostrarForm(false);
+        setSucesso(
+          `Usuário "${data.usuario.nome}" (${data.usuario.email}) cadastrado com sucesso!`
+        );
+        void carregarDados();
       }
-
-      setUsuarios((prev) => [...prev, data.usuario]);
-      setNome("");
-      setEmail("");
-      setSenha("");
-      setPerfil("CLIENTE");
-      setAtivo(true);
-      setMostrarForm(false);
-      setSucesso(`Usuário "${data.usuario.nome}" cadastrado com sucesso.`);
     } catch {
-      setErro("Erro de conexão ao cadastrar usuário.");
+      setErro("Erro de conexão ao salvar usuário.");
     } finally {
       setSalvando(false);
     }
@@ -138,6 +223,7 @@ export function UsuariosModal({
           ? `Acesso ativado para ${data.usuario.nome}.`
           : `Acesso revogado para ${data.usuario.nome}.`
       );
+      void carregarDados();
     } catch {
       setErro("Erro de conexão ao alterar permissão.");
     } finally {
@@ -145,30 +231,119 @@ export function UsuariosModal({
     }
   }
 
+  async function handleTestarEmail() {
+    setTestandoEmail(true);
+    setErro(null);
+    setSucesso(null);
+    try {
+      const response = await fetch("/api/admin/email-teste", {
+        method: "POST",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(data.error || "Não foi possível enviar o e-mail de teste.");
+        return;
+      }
+      setSucesso(data.message || "E-mail de teste enviado com sucesso!");
+    } catch {
+      setErro("Erro de conexão ao testar envio de e-mail.");
+    } finally {
+      setTestandoEmail(false);
+    }
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Gerenciar Usuários"
-      subtitle="Cadastre novos usuários autorizados e ative ou revogue permissões de login."
+      title="Usuários e Notificações por E-mail"
+      subtitle="Cadastre ou edite logins com e-mail real e receba avisos automáticos dos pedidos."
       maxWidthClass="max-w-2xl"
     >
+      {/* Card de status de Notificações por E-mail */}
+      {emailInfo && (
+        <div
+          className={`mb-4 rounded-2xl border p-3.5 ${
+            emailInfo.configurado
+              ? "border-emerald-200 bg-emerald-50/70"
+              : "border-amber-200 bg-amber-50/70"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <Mail
+                  className={`h-4 w-4 ${
+                    emailInfo.configurado
+                      ? "text-emerald-600"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span>
+                  Notificações de pedidos por e-mail:{" "}
+                  {emailInfo.configurado
+                    ? `Ativas (${emailInfo.provedor === "smtp" ? "SMTP / Gmail" : "Resend"})`
+                    : "Aguardando configuração"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-600">
+                {emailInfo.destinatarios.length > 0 ? (
+                  <>
+                    Destinatário(s):{" "}
+                    <strong className="text-slate-800">
+                      {emailInfo.destinatarios.join(", ")}
+                    </strong>
+                  </>
+                ) : (
+                  "Cadastre abaixo um Admin com seu e-mail real (ou defina NOTIFY_EMAIL) e configure SMTP_USER + SMTP_PASS (Gmail) ou RESEND_API_KEY."
+                )}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={testandoEmail || !emailInfo.configurado}
+              onClick={() => void handleTestarEmail()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-aqua-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {testandoEmail ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Testar e-mail
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 flex items-center justify-between">
         <span className="text-xs font-medium text-slate-500">
           {usuarios.length} {usuarios.length === 1 ? "usuário" : "usuários"}{" "}
           cadastrados
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            setMostrarForm((v) => !v);
-            setErro(null);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-aqua-700"
-        >
-          <UserPlus className="h-3.5 w-3.5" />
-          {mostrarForm ? "Fechar formulário" : "Novo Usuário"}
-        </button>
+        {!mostrarForm ? (
+          <button
+            type="button"
+            onClick={abrirNovoUsuario}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-aqua-700"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Novo Usuário
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setMostrarForm(false);
+              setEditandoId(null);
+              setErro(null);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Cancelar
+          </button>
+        )}
       </div>
 
       {erro && (
@@ -187,11 +362,11 @@ export function UsuariosModal({
 
       {mostrarForm && (
         <form
-          onSubmit={handleCriarUsuario}
+          onSubmit={handleSalvarUsuario}
           className="mb-5 space-y-3 rounded-2xl border border-aqua-200 bg-aqua-50/40 p-4"
         >
           <h3 className="text-sm font-semibold text-slate-800">
-            Cadastrar novo usuário
+            {editandoId ? "Editar usuário" : "Cadastrar novo usuário"}
           </h3>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -204,36 +379,40 @@ export function UsuariosModal({
                 required
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                placeholder="Nome completo"
+                placeholder="Ex.: Caio Patrício"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                E-mail *
+                E-mail real *
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="usuario@aquarius.com"
+                placeholder="seuemail@gmail.com"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                Senha inicial *
+                {editandoId
+                  ? "Nova senha (deixe vazio para manter)"
+                  : "Senha inicial *"}
               </label>
               <input
                 type="password"
-                required
-                minLength={6}
+                required={!editandoId}
+                minLength={editandoId ? undefined : 6}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder={
+                  editandoId ? "Opcional (mín. 6 caracteres)" : "Mínimo 6 caracteres"
+                }
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
               />
             </div>
@@ -244,11 +423,12 @@ export function UsuariosModal({
               </label>
               <select
                 value={perfil}
+                disabled={editandoId === currentUserId}
                 onChange={(e) => setPerfil(e.target.value as PerfilUsuario)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20 disabled:opacity-60"
               >
+                <option value="ADMIN">Admin (recebe avisos de pedidos)</option>
                 <option value="CLIENTE">Cliente</option>
-                <option value="ADMIN">Admin</option>
               </select>
             </div>
           </div>
@@ -258,6 +438,7 @@ export function UsuariosModal({
               <input
                 type="checkbox"
                 checked={ativo}
+                disabled={editandoId === currentUserId}
                 onChange={(e) => setAtivo(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-aqua-600 focus:ring-aqua-500"
               />
@@ -270,7 +451,7 @@ export function UsuariosModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-aqua-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
             >
               {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Salvar usuário
+              {editandoId ? "Salvar alterações" : "Salvar usuário"}
             </button>
           </div>
         </form>
@@ -327,32 +508,43 @@ export function UsuariosModal({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isSelf || atualizandoId === usuario.id}
-                  onClick={() => void handleToggleAtivo(usuario)}
-                  title={
-                    isSelf
-                      ? "Não é possível revogar a própria permissão"
-                      : usuario.ativo
-                      ? "Revogar permissão de login"
-                      : "Ativar permissão de login"
-                  }
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                    usuario.ativo
-                      ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                  }`}
-                >
-                  {atualizandoId === usuario.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : usuario.ativo ? (
-                    <UserX className="h-3.5 w-3.5" />
-                  ) : (
-                    <UserCheck className="h-3.5 w-3.5" />
-                  )}
-                  {usuario.ativo ? "Revogar" : "Ativar"}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicao(usuario)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-aqua-600" />
+                    Editar
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSelf || atualizandoId === usuario.id}
+                    onClick={() => void handleToggleAtivo(usuario)}
+                    title={
+                      isSelf
+                        ? "Não é possível revogar a própria permissão"
+                        : usuario.ativo
+                        ? "Revogar permissão de login"
+                        : "Ativar permissão de login"
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                      usuario.ativo
+                        ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    }`}
+                  >
+                    {atualizandoId === usuario.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : usuario.ativo ? (
+                      <UserX className="h-3.5 w-3.5" />
+                    ) : (
+                      <UserCheck className="h-3.5 w-3.5" />
+                    )}
+                    {usuario.ativo ? "Revogar" : "Ativar"}
+                  </button>
+                </div>
               </div>
             );
           })}
