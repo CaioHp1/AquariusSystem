@@ -1,0 +1,537 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  Link2,
+  Loader2,
+  Package,
+  Percent,
+  Phone,
+  RefreshCw,
+  User as UserIcon,
+} from "lucide-react";
+import { Modal } from "@/components/modals/Modal";
+import { formatCurrency, formatDateTime } from "@/lib/format";
+import type { PedidoDTO } from "@/types";
+import type { StatusPedido, TipoDescontoAdmin } from "@/lib/validators";
+
+interface PedidosModalProps {
+  open: boolean;
+  onClose: () => void;
+  isAdmin: boolean;
+  onStockChanged?: () => void;
+}
+
+interface DescontoDraft {
+  tipo: TipoDescontoAdmin;
+  valor: string;
+}
+
+const STATUS_LABELS: Record<StatusPedido, string> = {
+  PENDENTE: "Pendente",
+  CONFIRMADO: "Confirmado",
+  ENTREGUE: "Entregue",
+  CANCELADO: "Cancelado",
+};
+
+const STATUS_STYLES: Record<StatusPedido, string> = {
+  PENDENTE: "border-amber-200 bg-amber-50 text-amber-800",
+  CONFIRMADO: "border-sky-200 bg-sky-50 text-sky-800",
+  ENTREGUE: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  CANCELADO: "border-rose-200 bg-rose-50 text-rose-700",
+};
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export function PedidosModal({
+  open,
+  onClose,
+  isAdmin,
+  onStockChanged,
+}: PedidosModalProps) {
+  const [pedidos, setPedidos] = useState<PedidoDTO[]>([]);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [atualizandoId, setAtualizandoId] = useState<number | null>(null);
+  const [salvandoDescontoId, setSalvandoDescontoId] = useState<number | null>(
+    null
+  );
+  const [descontoSalvoId, setDescontoSalvoId] = useState<number | null>(null);
+  const [descontosDraft, setDescontosDraft] = useState<
+    Record<number, DescontoDraft>
+  >({});
+
+  const sincronizarDrafts = useCallback((lista: PedidoDTO[]) => {
+    const drafts: Record<number, DescontoDraft> = {};
+    for (const p of lista) {
+      drafts[p.id] = {
+        tipo: p.descontoAdminTipo ?? "NENHUM",
+        valor: p.descontoAdminValor > 0 ? String(p.descontoAdminValor) : "",
+      };
+    }
+    setDescontosDraft(drafts);
+  }, []);
+
+  const carregarPedidos = useCallback(async () => {
+    setCarregando(true);
+    setErro(null);
+    try {
+      const response = await fetch("/api/pedidos", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(data.error || "Não foi possível carregar os pedidos.");
+        return;
+      }
+      const lista: PedidoDTO[] = data.pedidos ?? [];
+      setPedidos(lista);
+      sincronizarDrafts(lista);
+    } catch {
+      setErro("Erro de conexão ao buscar pedidos.");
+    } finally {
+      setCarregando(false);
+    }
+  }, [sincronizarDrafts]);
+
+  useEffect(() => {
+    if (open) {
+      void carregarPedidos();
+    }
+  }, [open, carregarPedidos]);
+
+  async function handleChangeStatus(pedidoId: number, status: StatusPedido) {
+    setAtualizandoId(pedidoId);
+    setErro(null);
+    try {
+      const response = await fetch(`/api/pedidos/${pedidoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(data.error || "Não foi possível atualizar o status.");
+        return;
+      }
+
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? data.pedido : p))
+      );
+      onStockChanged?.();
+    } catch {
+      setErro("Erro de conexão ao atualizar status do pedido.");
+    } finally {
+      setAtualizandoId(null);
+    }
+  }
+
+  async function handleSalvarDesconto(
+    pedidoId: number,
+    tipoOverride?: TipoDescontoAdmin,
+    valorOverride?: number
+  ) {
+    const draft = descontosDraft[pedidoId] ?? { tipo: "NENHUM", valor: "" };
+    const tipo = tipoOverride ?? draft.tipo;
+    const valorNum =
+      valorOverride !== undefined
+        ? valorOverride
+        : tipo === "NENHUM"
+        ? 0
+        : Number(draft.valor.replace(",", ".") || "0");
+
+    if (tipo !== "NENHUM" && (!Number.isFinite(valorNum) || valorNum < 0)) {
+      setErro("Informe um valor de desconto válido.");
+      return;
+    }
+
+    if (tipo === "PERCENTUAL" && valorNum > 100) {
+      setErro("O desconto percentual não pode ser maior que 100%.");
+      return;
+    }
+
+    setSalvandoDescontoId(pedidoId);
+    setErro(null);
+
+    try {
+      const response = await fetch(`/api/pedidos/${pedidoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          descontoAdminTipo: tipo,
+          descontoAdminValor: tipo === "NENHUM" ? 0 : valorNum,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(data.error || "Não foi possível aplicar o desconto.");
+        return;
+      }
+
+      const atualizado: PedidoDTO = data.pedido;
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? atualizado : p))
+      );
+      setDescontosDraft((prev) => ({
+        ...prev,
+        [pedidoId]: {
+          tipo: atualizado.descontoAdminTipo ?? "NENHUM",
+          valor:
+            atualizado.descontoAdminValor > 0
+              ? String(atualizado.descontoAdminValor)
+              : "",
+        },
+      }));
+      setDescontoSalvoId(pedidoId);
+      setTimeout(() => {
+        setDescontoSalvoId((curr) => (curr === pedidoId ? null : curr));
+      }, 2000);
+    } catch {
+      setErro("Erro de conexão ao salvar desconto no pedido.");
+    } finally {
+      setSalvandoDescontoId(null);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isAdmin ? "Pedidos Recebidos" : "Meus Pedidos"}
+      subtitle={
+        isAdmin
+          ? "Acompanhe pedidos, atualize o status e decida se aplica desconto final no fechamento."
+          : "Histórico dos pedidos enviados pela sua conta."
+      }
+      maxWidthClass="max-w-3xl"
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-500">
+          {pedidos.length}{" "}
+          {pedidos.length === 1 ? "pedido encontrado" : "pedidos encontrados"}
+        </span>
+        <button
+          type="button"
+          onClick={() => void carregarPedidos()}
+          disabled={carregando}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`}
+          />
+          Atualizar
+        </button>
+      </div>
+
+      {erro && (
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{erro}</span>
+        </div>
+      )}
+
+      {carregando && pedidos.length === 0 ? (
+        <div className="flex items-center justify-center py-12 text-sm text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-aqua-600" />
+          Carregando pedidos...
+        </div>
+      ) : pedidos.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 py-12 text-center">
+          <Package className="mx-auto mb-2.5 h-8 w-8 text-slate-300" />
+          <p className="text-sm font-medium text-slate-600">
+            Nenhum pedido registrado ainda.
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {isAdmin
+              ? "Os pedidos feitos pelos clientes aparecerão aqui."
+              : "Selecione peixes disponíveis na tabela para montar seu primeiro pedido."}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {pedidos.map((pedido) => {
+            const subtotalItens = round2(
+              pedido.itens.reduce(
+                (acc, item) => acc + item.quantidade * item.precoUnitario,
+                0
+              )
+            );
+            const draft = descontosDraft[pedido.id] ?? {
+              tipo: pedido.descontoAdminTipo ?? "NENHUM",
+              valor:
+                pedido.descontoAdminValor > 0
+                  ? String(pedido.descontoAdminValor)
+                  : "",
+            };
+            const draftNum = Number(draft.valor.replace(",", ".") || "0");
+            const previewDesconto =
+              draft.tipo === "PERCENTUAL" && Number.isFinite(draftNum) && draftNum > 0
+                ? round2(subtotalItens * (Math.min(100, draftNum) / 100))
+                : draft.tipo === "FIXO" && Number.isFinite(draftNum) && draftNum > 0
+                ? round2(Math.min(subtotalItens, draftNum))
+                : 0;
+            const previewTotal = round2(
+              Math.max(0, subtotalItens - previewDesconto)
+            );
+
+            return (
+              <div
+                key={pedido.id}
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        Pedido #{pedido.id}
+                      </span>
+                      <span className="text-xs text-slate-400">•</span>
+                      <span className="text-xs text-slate-500">
+                        {formatDateTime(pedido.criadoEm)}
+                      </span>
+                      {pedido.linkCatalogo && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-aqua-50 px-2 py-0.5 text-[11px] font-semibold text-aqua-700 ring-1 ring-inset ring-aqua-200">
+                          <Link2 className="h-3 w-3" />
+                          {pedido.linkCatalogo.nomeReferencia ||
+                            pedido.linkCatalogo.token}
+                        </span>
+                      )}
+                    </div>
+
+                    {isAdmin && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <UserIcon className="h-3.5 w-3.5 text-slate-400" />
+                          <strong className="font-semibold text-slate-800">
+                            {pedido.nomeCliente}
+                          </strong>
+                          {pedido.usuario?.email && (
+                            <span className="text-slate-400">
+                              ({pedido.usuario.email})
+                            </span>
+                          )}
+                        </span>
+
+                        {pedido.contatoCliente && (
+                          <span className="inline-flex items-center gap-1 text-slate-500">
+                            <Phone className="h-3 w-3 text-slate-400" />
+                            {pedido.contatoCliente}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {isAdmin ? (
+                      <div className="flex items-center gap-2">
+                        {atualizandoId === pedido.id && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-aqua-600" />
+                        )}
+                        <select
+                          aria-label={`Status do pedido #${pedido.id}`}
+                          value={pedido.status}
+                          disabled={atualizandoId === pedido.id}
+                          onChange={(e) =>
+                            void handleChangeStatus(
+                              pedido.id,
+                              e.target.value as StatusPedido
+                            )
+                          }
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold outline-none transition ${
+                            STATUS_STYLES[pedido.status]
+                          }`}
+                        >
+                          <option value="PENDENTE">Pendente</option>
+                          <option value="CONFIRMADO">Confirmado</option>
+                          <option value="ENTREGUE">Entregue</option>
+                          <option value="CANCELADO">Cancelado</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          STATUS_STYLES[pedido.status]
+                        }`}
+                      >
+                        {STATUS_LABELS[pedido.status]}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Itens do pedido */}
+                <div className="mt-3 space-y-1.5">
+                  {pedido.itens.map((item) => {
+                    const tevePrecoDiferenciado =
+                      isAdmin && item.precoOriginal > item.precoUnitario;
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between text-sm"
+                      >
+                        <div className="text-slate-700">
+                          <span className="font-medium text-slate-900">
+                            {item.quantidade}×
+                          </span>{" "}
+                          {item.peixe.nome}{" "}
+                          <span className="text-xs text-slate-400">
+                            (
+                            {tevePrecoDiferenciado && (
+                              <span className="mr-1 line-through">
+                                {formatCurrency(item.precoOriginal)}
+                              </span>
+                            )}
+                            {formatCurrency(item.precoUnitario)} un.)
+                          </span>
+                        </div>
+                        <span className="font-medium text-slate-800">
+                          {formatCurrency(item.quantidade * item.precoUnitario)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {pedido.observacao && (
+                  <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <span className="font-semibold text-slate-700">
+                      Observação:
+                    </span>{" "}
+                    {pedido.observacao}
+                  </div>
+                )}
+
+                {/* Controle de desconto final pelo Admin no pedido feito */}
+                {isAdmin && (
+                  <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                        <Percent className="h-3.5 w-3.5 text-aqua-600" />
+                        Desconto final neste pedido
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Tipo de desconto do pedido #${pedido.id}`}
+                          value={draft.tipo}
+                          onChange={(e) => {
+                            const novoTipo = e.target
+                              .value as TipoDescontoAdmin;
+                            setDescontosDraft((prev) => ({
+                              ...prev,
+                              [pedido.id]: {
+                                tipo: novoTipo,
+                                valor: novoTipo === "NENHUM" ? "" : draft.valor,
+                              },
+                            }));
+                            if (novoTipo === "NENHUM") {
+                              void handleSalvarDesconto(pedido.id, "NENHUM", 0);
+                            }
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none focus:border-aqua-500"
+                        >
+                          <option value="NENHUM">Sem desconto</option>
+                          <option value="PERCENTUAL">Desconto em %</option>
+                          <option value="FIXO">Desconto em R$</option>
+                        </select>
+
+                        {draft.tipo !== "NENHUM" && (
+                          <>
+                            <input
+                              type="number"
+                              min="0"
+                              max={draft.tipo === "PERCENTUAL" ? "100" : undefined}
+                              step="0.5"
+                              value={draft.valor}
+                              onChange={(e) =>
+                                setDescontosDraft((prev) => ({
+                                  ...prev,
+                                  [pedido.id]: {
+                                    ...draft,
+                                    valor: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder={
+                                draft.tipo === "PERCENTUAL" ? "Ex: 10" : "Ex: 20,00"
+                              }
+                              className="w-24 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 outline-none focus:border-aqua-500"
+                            />
+
+                            <button
+                              type="button"
+                              disabled={salvandoDescontoId === pedido.id}
+                              onClick={() =>
+                                void handleSalvarDesconto(pedido.id)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-aqua-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
+                            >
+                              {salvandoDescontoId === pedido.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : descontoSalvoId === pedido.id ? (
+                                <Check className="h-3 w-3" />
+                              ) : null}
+                              {descontoSalvoId === pedido.id
+                                ? "Salvo!"
+                                : "Aplicar"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {draft.tipo !== "NENHUM" && previewDesconto > 0 && (
+                      <p className="mt-1.5 text-[11px] text-slate-500">
+                        Subtotal: {formatCurrency(subtotalItens)} • Abatimento:{" "}
+                        <strong className="text-emerald-700">
+                          -{formatCurrency(previewDesconto)}
+                        </strong>{" "}
+                        → Novo total:{" "}
+                        <strong className="text-slate-800">
+                          {formatCurrency(previewTotal)}
+                        </strong>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Total do pedido */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                      Total do pedido
+                    </span>
+                    {isAdmin && pedido.descontoAdminAplicado > 0 && (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        Desconto final: -
+                        {formatCurrency(pedido.descontoAdminAplicado)}
+                        {pedido.descontoAdminTipo === "PERCENTUAL"
+                          ? ` (${pedido.descontoAdminValor}%)`
+                          : ""}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    {isAdmin && pedido.descontoAdminAplicado > 0 && (
+                      <span className="text-xs text-slate-400 line-through">
+                        {formatCurrency(subtotalItens)}
+                      </span>
+                    )}
+                    <span className="text-base font-bold text-aqua-700">
+                      {formatCurrency(pedido.valorTotal)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
+  );
+}

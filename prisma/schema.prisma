@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  email     String   @unique
+  senhaHash String
+  perfil    String   @default("CLIENTE") // "ADMIN" | "CLIENTE"
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  pedidos   Pedido[]
+}
+
+model Peixe {
+  id             Int          @id @default(autoincrement())
+  nome           String
+  nomeCientifico String?
+  tamanho        String       @default("")
+  preco          Float
+  estoque        Int          @default(0)
+  disponivel     Boolean      @default(true)
+  atualizadoEm   DateTime     @updatedAt
+
+  itensPedido    ItemPedido[]
+  linksPeixe     LinkPeixe[]
+}
+
+model LinkCatalogo {
+  id                 Int         @id @default(autoincrement())
+  token              String      @unique
+  titulo             String
+  nomeReferencia     String?
+  mensagemBoasVindas String?
+  descontoPercentual Float       @default(0)
+  mostrarTodos       Boolean     @default(true)
+  ativo              Boolean     @default(true)
+  expiraEm           DateTime?
+  criadoEm           DateTime    @default(now())
+  atualizadoEm       DateTime    @updatedAt
+
+  peixes             LinkPeixe[]
+  pedidos            Pedido[]
+}
+
+model LinkPeixe {
+  id             Int          @id @default(autoincrement())
+  linkCatalogoId Int
+  peixeId        Int
+  precoEspecial  Float?
+
+  linkCatalogo   LinkCatalogo @relation(fields: [linkCatalogoId], references: [id], onDelete: Cascade)
+  peixe          Peixe        @relation(fields: [peixeId], references: [id], onDelete: Cascade)
+
+  @@unique([linkCatalogoId, peixeId])
+}
+
+model Pedido {
+  id                    Int           @id @default(autoincrement())
+  usuarioId             Int?
+  linkCatalogoId        Int?
+  nomeCliente           String
+  contatoCliente        String?
+  status                String        @default("PENDENTE") // "PENDENTE" | "CONFIRMADO" | "ENTREGUE" | "CANCELADO"
+  descontoPercentual    Float         @default(0)
+  descontoAdminTipo     String        @default("NENHUM") // "NENHUM" | "PERCENTUAL" | "FIXO"
+  descontoAdminValor    Float         @default(0)
+  descontoAdminAplicado Float         @default(0)
+  valorOriginal         Float
+  valorTotal            Float
+  observacao            String?
+  criadoEm              DateTime      @default(now())
+
+  usuario               Usuario?      @relation(fields: [usuarioId], references: [id])
+  linkCatalogo          LinkCatalogo? @relation(fields: [linkCatalogoId], references: [id], onDelete: SetNull)
+  itens                 ItemPedido[]
+}
+
+model ItemPedido {
+  id            Int    @id @default(autoincrement())
+  pedidoId      Int
+  peixeId       Int
+  quantidade    Int
+  precoOriginal Float
+  precoUnitario Float
+
+  pedido        Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  peixe         Peixe  @relation(fields: [peixeId], references: [id], onDelete: Restrict)
+}
