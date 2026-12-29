@@ -5,7 +5,7 @@ export interface PedidoPdfInput {
   id: number;
   nomeCliente: string;
   contatoCliente?: string | null;
-  status: StatusPedido;
+  status?: StatusPedido;
   criadoEm: string;
   observacao?: string | null;
   valorTotal: number;
@@ -21,31 +21,12 @@ export interface PedidoPdfInput {
   }>;
 }
 
-const STATUS_LABELS: Record<StatusPedido, string> = {
-  PENDENTE: "Pendente",
-  CONFIRMADO: "Confirmado",
-  ENTREGUE: "Entregue",
-  CANCELADO: "Cancelado",
-};
-
-const STATUS_COLORS: Record<
-  StatusPedido,
-  { bg: [number, number, number]; text: [number, number, number] }
-> = {
-  PENDENTE: { bg: [254, 243, 199], text: [146, 64, 14] },
-  CONFIRMADO: { bg: [224, 242, 254], text: [7, 89, 133] },
-  ENTREGUE: { bg: [209, 250, 229], text: [6, 95, 70] },
-  CANCELADO: { bg: [255, 228, 230], text: [159, 18, 57] },
-};
-
-function slugArquivo(texto: string): string {
+function sanitizarNomeArquivo(texto: string): string {
   return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
 }
 
 export async function gerarPdfPedido(
@@ -69,70 +50,45 @@ export async function gerarPdfPedido(
   const margin = 14;
   const contentWidth = pageWidth - margin * 2; // 182
 
-  // 1. Cabeçalho institucional (faixa azul-petróleo)
+  // 1. Cabeçalho institucional limpo (sem número do pedido e sem status)
   doc.setFillColor(31, 84, 102); // #1f5466
-  doc.rect(0, 0, pageWidth, 35, "F");
+  doc.rect(0, 0, pageWidth, 32, "F");
 
   // Filete decorativo aqua
   doc.setFillColor(76, 171, 190); // #4cabbe
-  doc.rect(0, 35, pageWidth, 1.8, "F");
+  doc.rect(0, 32, pageWidth, 1.8, "F");
 
   // Emblema circular com silhueta estilizada de peixe
   doc.setFillColor(42, 115, 137);
-  doc.circle(margin + 7, 17.5, 7, "F");
+  doc.circle(margin + 7, 16, 7, "F");
   doc.setFillColor(217, 240, 243);
-  doc.ellipse(margin + 7.6, 17.5, 3.6, 2.2, "F");
+  doc.ellipse(margin + 7.6, 16, 3.6, 2.2, "F");
   doc.triangle(
     margin + 4.3,
-    17.5,
+    16,
     margin + 2.1,
-    15.3,
+    13.8,
     margin + 2.1,
-    19.7,
+    18.2,
     "F"
   );
   doc.setFillColor(31, 84, 102);
-  doc.circle(margin + 9.4, 17.1, 0.55, "F");
+  doc.circle(margin + 9.4, 15.6, 0.55, "F");
 
   // Nome da marca
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("AQUARIUS PISCICULTURA", margin + 17.5, 16.5);
+  doc.setFontSize(16.5);
+  doc.text("AQUARIUS PISCICULTURA", margin + 17.5, 15.2);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(203, 232, 239);
-  doc.text(
-    "Comprovante de Pedido  •  Peixes Ornamentais",
-    margin + 17.5,
-    22.5
-  );
+  doc.text("Pedido de Peixes Ornamentais", margin + 17.5, 21.2);
 
-  // Número do pedido e status à direita
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text(`PEDIDO #${pedido.id}`, pageWidth - margin, 15, {
-    align: "right",
-  });
-
-  const statusLabel = STATUS_LABELS[pedido.status] ?? pedido.status;
-  const statusPalette = STATUS_COLORS[pedido.status] ?? STATUS_COLORS.PENDENTE;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  const pillWidth = Math.max(24, doc.getTextWidth(statusLabel) + 8);
-  const pillX = pageWidth - margin - pillWidth;
-  doc.setFillColor(...statusPalette.bg);
-  doc.roundedRect(pillX, 19, pillWidth, 6.2, 2.8, 2.8, "F");
-  doc.setTextColor(...statusPalette.text);
-  doc.text(statusLabel, pillX + pillWidth / 2, 23.2, { align: "center" });
-
-  // 2. Cartão de dados do cliente e resumo
-  const totalEspecies = pedido.itens.length;
-  const totalPeixes = pedido.itens.reduce((acc, i) => acc + i.quantidade, 0);
-  const cardY = 42;
-  const cardH = pedido.contatoCliente ? 24 : 20;
+  // 2. Cartão de dados do cliente (somente Cliente e Data)
+  const cardY = 40;
+  const cardH = pedido.contatoCliente ? 23 : 18;
 
   doc.setFillColor(244, 249, 250);
   doc.setDrawColor(207, 228, 233);
@@ -143,13 +99,13 @@ export async function gerarPdfPedido(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(91, 122, 133);
-  doc.text("CLIENTE", margin + 4.5, cardY + 6);
+  doc.text("CLIENTE", margin + 4.5, cardY + 5.8);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  const nomeCortado = doc.splitTextToSize(pedido.nomeCliente, 98)[0] ?? "";
-  doc.text(nomeCortado, margin + 4.5, cardY + 12.2);
+  const nomeCortado = doc.splitTextToSize(pedido.nomeCliente, 110)[0] ?? "";
+  doc.text(nomeCortado, margin + 4.5, cardY + 12);
 
   if (pedido.contatoCliente) {
     doc.setFont("helvetica", "normal");
@@ -158,37 +114,24 @@ export async function gerarPdfPedido(
     doc.text(
       `Contato: ${pedido.contatoCliente}`,
       margin + 4.5,
-      cardY + 18.5
+      cardY + 18
     );
   }
 
-  // Coluna direita: Data e quantidade total
+  // Coluna direita: Apenas Data
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(91, 122, 133);
-  doc.text("DATA E QUANTIDADE", pageWidth - margin - 4.5, cardY + 6, {
+  doc.text("DATA", pageWidth - margin - 4.5, cardY + 5.8, {
     align: "right",
   });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(31, 84, 102);
-  doc.text(
-    `${totalEspecies} ${totalEspecies === 1 ? "espécie" : "espécies"}  •  ${totalPeixes} ${totalPeixes === 1 ? "peixe" : "peixes"}`,
-    pageWidth - margin - 4.5,
-    cardY + 12.2,
-    { align: "right" }
-  );
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    `Emitido em ${formatDateTime(pedido.criadoEm)}`,
-    pageWidth - margin - 4.5,
-    cardY + (pedido.contatoCliente ? 18.5 : 17),
-    { align: "right" }
-  );
+  doc.text(formatDateTime(pedido.criadoEm), pageWidth - margin - 4.5, cardY + 12, {
+    align: "right",
+  });
 
   // 3. Tabela de peixes escolhidos
   const tableStartY = cardY + cardH + 6;
@@ -307,9 +250,12 @@ export async function gerarPdfPedido(
     doc.setFontSize(9);
     doc.setTextColor(71, 85, 105);
     doc.text("Subtotal dos itens", boxX + 4.5, currentY + 7);
-    doc.text(formatCurrency(subtotalItens), boxX + boxWidth - 4.5, currentY + 7, {
-      align: "right",
-    });
+    doc.text(
+      formatCurrency(subtotalItens),
+      boxX + boxWidth - 4.5,
+      currentY + 7,
+      { align: "right" }
+    );
 
     const labelDesc =
       pedido.descontoAdminTipo === "PERCENTUAL" &&
@@ -326,7 +272,6 @@ export async function gerarPdfPedido(
       { align: "right" }
     );
 
-    // Faixa destacada do valor final
     doc.setFillColor(31, 84, 102);
     doc.roundedRect(boxX, currentY + 18, boxWidth, 15, 2.5, 2.5, "F");
     doc.setTextColor(255, 255, 255);
@@ -382,6 +327,6 @@ export async function gerarPdfPedido(
     );
   }
 
-  const slugNome = slugArquivo(pedido.nomeCliente) || "cliente";
-  doc.save(`pedido-${pedido.id}-${slugNome}.pdf`);
+  const nomeArquivo = sanitizarNomeArquivo(pedido.nomeCliente) || "cliente";
+  doc.save(`${nomeArquivo}.pdf`);
 }

@@ -148,16 +148,33 @@ export const atualizarPedidoAdminSchema = z
       .min(0, "O desconto não pode ser negativo.")
       .max(100000, "Valor de desconto acima do limite.")
       .optional(),
+    itens: z
+      .array(
+        z.object({
+          id: z.coerce.number().int().positive("Item inválido."),
+          quantidade: z.coerce
+            .number()
+            .int("A quantidade deve ser um número inteiro.")
+            .positive("A quantidade deve ser maior que zero.")
+            .max(100000, "Quantidade acima do limite permitido."),
+        })
+      )
+      .min(
+        1,
+        "O pedido precisa manter pelo menos 1 peixe. Se quiser remover tudo, altere o status para Cancelado."
+      )
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (
       data.status === undefined &&
       data.descontoAdminTipo === undefined &&
-      data.descontoAdminValor === undefined
+      data.descontoAdminValor === undefined &&
+      data.itens === undefined
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Informe o status ou o desconto para atualizar o pedido.",
+        message: "Informe alguma alteração para atualizar o pedido.",
       });
     }
     if (

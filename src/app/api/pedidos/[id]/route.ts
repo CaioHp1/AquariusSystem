@@ -46,8 +46,12 @@ export async function PATCH(
       return NextResponse.json({ error: firstError }, { status: 400 });
     }
 
-    const { status: novoStatus, descontoAdminTipo, descontoAdminValor } =
-      parsed.data;
+    const {
+      status: novoStatus,
+      descontoAdminTipo,
+      descontoAdminValor,
+      itens: itensEditados,
+    } = parsed.data;
 
     const pedidoAtualizado = await prisma.$transaction(async (tx) => {
       const pedido = await tx.pedido.findUnique({
@@ -59,11 +63,59 @@ export async function PATCH(
         throw new OrderUpdateError("Pedido não encontrado.", 404);
       }
 
+      let itensAtuais = pedido.itens;
+
+      // 1. Se o Admin editou/removeu itens do pedido
+      if (itensEditados !== undefined) {
+        const mapaExistentes = new Map(pedido.itens.map((i) => [i.id, i]));
+        const idsMantidos = new Set<number>();
+
+        for (const editItem of itensEditados) {
+          if (!mapaExistentes.has(editItem.id)) {
+            throw new OrderUpdateError(
+              "Um dos itens informados não pertence a este pedido.",
+              400
+            );
+          }
+          idsMantidos.add(editItem.id);
+        }
+
+        // Remove itens retirados pelo Admin
+        const idsParaRemover = pedido.itens
+          .filter((i) => !idsMantidos.has(i.id))
+          .map((i) => i.id);
+
+        if (idsParaRemover.length > 0) {
+          await tx.itemPedido.deleteMany({
+            where: {
+              pedidoId: id,
+              id: { in: idsParaRemover },
+            },
+          });
+        }
+
+        // Atualiza quantidades alteradas
+        for (const editItem of itensEditados) {
+          const original = mapaExistentes.get(editItem.id)!;
+          if (original.quantidade !== editItem.quantidade) {
+            await tx.itemPedido.update({
+              where: { id: editItem.id },
+              data: { quantidade: editItem.quantidade },
+            });
+          }
+        }
+
+        itensAtuais = await tx.itemPedido.findMany({
+          where: { pedidoId: id },
+        });
+      }
+
       const updateData: {
         status?: string;
         descontoAdminTipo?: TipoDescontoAdmin;
         descontoAdminValor?: number;
         descontoAdminAplicado?: number;
+        valorOriginal?: number;
         valorTotal?: number;
       } = {};
 
@@ -71,12 +123,20 @@ export async function PATCH(
         updateData.status = novoStatus;
       }
 
+      // 2. Recalcula totais quando itens ou desconto final forem alterados
       if (
+        itensEditados !== undefined ||
         descontoAdminTipo !== undefined ||
         descontoAdminValor !== undefined
       ) {
+        const valorOriginalRecalc = roundMoney(
+          itensAtuais.reduce(
+            (acc, item) => acc + item.quantidade * item.precoOriginal,
+            0
+          )
+        );
         const subtotalItens = roundMoney(
-          pedido.itens.reduce(
+          itensAtuais.reduce(
             (acc, item) => acc + item.quantidade * item.precoUnitario,
             0
           )
@@ -87,6 +147,8 @@ export async function PATCH(
         const valorInformado = roundMoney(
           descontoAdminValor ?? pedido.descontoAdminValor ?? 0
         );
+
+        updateData.valorOriginal = valorOriginalRecalc;
 
         if (tipoFinal === "NENHUM" || valorInformado <= 0) {
           updateData.descontoAdminTipo = "NENHUM";
