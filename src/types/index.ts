@@ -84,6 +84,7 @@ export interface PedidoDTO {
   descontoAdminTipo: TipoDescontoAdmin;
   descontoAdminValor: number;
   descontoAdminAplicado: number;
+  valorFrete: number;
   valorOriginal: number;
   valorTotal: number;
   observacao: string | null;

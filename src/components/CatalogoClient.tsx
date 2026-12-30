@@ -22,6 +22,12 @@ import {
   X,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import {
+  detectarCategoriaPeixe,
+  normalizarBusca,
+  ORDEM_CATEGORIAS,
+  type CategoriaPeixe,
+} from "@/lib/categorias";
 import { PeixeModal } from "@/components/modals/PeixeModal";
 import { PedidosModal } from "@/components/modals/PedidosModal";
 import { UsuariosModal } from "@/components/modals/UsuariosModal";
@@ -47,6 +53,9 @@ export function CatalogoClient({
   const [peixes, setPeixes] = useState<PeixeDTO[]>(initialPeixes);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroDisponibilidade>("todos");
+  const [categoriaAtiva, setCategoriaAtiva] = useState<
+    CategoriaPeixe | "TODAS"
+  >("TODAS");
   const [fotoZoom, setFotoZoom] = useState<{ src: string; alt: string } | null>(
     null
   );
@@ -88,17 +97,35 @@ export function CatalogoClient({
     }
   }, [router]);
 
+  const categoriasDisponiveis = useMemo(() => {
+    const contagem = new Map<CategoriaPeixe, number>();
+    for (const p of peixes) {
+      const cat = detectarCategoriaPeixe(p.nome);
+      contagem.set(cat, (contagem.get(cat) ?? 0) + 1);
+    }
+    return ORDEM_CATEGORIAS.filter((cat) => (contagem.get(cat) ?? 0) > 0).map(
+      (cat) => ({ nome: cat, count: contagem.get(cat) ?? 0 })
+    );
+  }, [peixes]);
+
   const peixesFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = normalizarBusca(busca);
     return peixes.filter((peixe) => {
-      const matchTexto = !termo || peixe.nome.toLowerCase().includes(termo);
+      const matchTexto = !termo || normalizarBusca(peixe.nome).includes(termo);
       if (!matchTexto) return false;
+
+      if (
+        categoriaAtiva !== "TODAS" &&
+        detectarCategoriaPeixe(peixe.nome) !== categoriaAtiva
+      ) {
+        return false;
+      }
 
       if (filtro === "disponiveis") return peixe.disponivel;
       if (filtro === "indisponiveis") return !peixe.disponivel;
       return true;
     });
-  }, [peixes, busca, filtro]);
+  }, [peixes, busca, filtro, categoriaAtiva]);
 
   const resumoPedido = useMemo(() => {
     const itens: Array<{ peixe: PeixeDTO; quantidade: number }> = [];
@@ -270,8 +297,13 @@ export function CatalogoClient({
       <header className="sticky top-0 z-30 border-b border-aqua-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-aqua-500 to-aqua-700 text-white shadow-sm sm:h-10 sm:w-10">
-              <Fish className="h-5 w-5" />
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-slate-950 shadow-sm ring-2 ring-aqua-200 sm:h-11 sm:w-11">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-aquarius.jpg"
+                alt="Aquarius Piscicultura"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold leading-tight text-slate-900 sm:text-lg">
@@ -461,55 +493,91 @@ export function CatalogoClient({
           )}
         </div>
 
-        {/* Busca e Filtro */}
-        <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3.5">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar peixe pelo nome..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20 sm:py-2"
-            />
-            {busca && (
-              <button
-                type="button"
-                onClick={() => setBusca("")}
-                aria-label="Limpar busca"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+        {/* Busca, Filtro e Categorias */}
+        <div className="mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-5 sm:p-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar peixe pelo nome..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:bg-white focus:ring-2 focus:ring-aqua-500/20 sm:py-2"
+              />
+              {busca && (
+                <button
+                  type="button"
+                  onClick={() => setBusca("")}
+                  aria-label="Limpar busca"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <div
+              className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 sm:inline-flex"
+              role="group"
+              aria-label="Filtrar por disponibilidade"
+            >
+              {(
+                [
+                  { value: "todos", label: "Todos" },
+                  { value: "disponiveis", label: "Disponíveis" },
+                  { value: "indisponiveis", label: "Indisponíveis" },
+                ] as const
+              ).map((opcao) => (
+                <button
+                  key={opcao.value}
+                  type="button"
+                  onClick={() => setFiltro(opcao.value)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
+                    filtro === opcao.value
+                      ? "bg-white text-aqua-800 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {opcao.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div
-            className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 sm:inline-flex"
-            role="group"
-            aria-label="Filtrar por disponibilidade"
-          >
-            {(
-              [
-                { value: "todos", label: "Todos" },
-                { value: "disponiveis", label: "Disponíveis" },
-                { value: "indisponiveis", label: "Indisponíveis" },
-              ] as const
-            ).map((opcao) => (
+          {categoriasDisponiveis.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto border-t border-slate-100 pt-2.5 pb-0.5 sm:flex-wrap sm:overflow-visible">
               <button
-                key={opcao.value}
                 type="button"
-                onClick={() => setFiltro(opcao.value)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
-                  filtro === opcao.value
-                    ? "bg-white text-aqua-800 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                onClick={() => setCategoriaAtiva("TODAS")}
+                className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                  categoriaAtiva === "TODAS"
+                    ? "border-aqua-600 bg-aqua-600 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {opcao.label}
+                Todos os tipos ({peixes.length})
               </button>
-            ))}
-          </div>
+              {categoriasDisponiveis.map((cat) => (
+                <button
+                  key={cat.nome}
+                  type="button"
+                  onClick={() =>
+                    setCategoriaAtiva((curr) =>
+                      curr === cat.nome ? "TODAS" : cat.nome
+                    )
+                  }
+                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                    categoriaAtiva === cat.nome
+                      ? "border-aqua-600 bg-aqua-600 text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {cat.nome} ({cat.count})
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Cards Mobile-First (< md) */}

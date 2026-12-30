@@ -65,10 +65,11 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal"
-            className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Fechar janela"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
+            <span>Fechar</span>
           </button>
         </div>
         <div className="overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">

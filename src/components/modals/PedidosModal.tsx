@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Truck,
   User as UserIcon,
 } from "lucide-react";
 import { Modal } from "@/components/modals/Modal";
@@ -69,6 +70,9 @@ export function PedidosModal({
   const [descontosDraft, setDescontosDraft] = useState<
     Record<number, DescontoDraft>
   >({});
+  const [fretesDraft, setFretesDraft] = useState<Record<number, string>>({});
+  const [salvandoFreteId, setSalvandoFreteId] = useState<number | null>(null);
+  const [freteSalvoId, setFreteSalvoId] = useState<number | null>(null);
 
   // Edição de itens de um pedido (retirar peixes ou ajustar quantidades)
   const [editandoPedidoId, setEditandoPedidoId] = useState<number | null>(null);
@@ -77,13 +81,16 @@ export function PedidosModal({
 
   const sincronizarDrafts = useCallback((lista: PedidoDTO[]) => {
     const drafts: Record<number, DescontoDraft> = {};
+    const fretes: Record<number, string> = {};
     for (const p of lista) {
       drafts[p.id] = {
         tipo: p.descontoAdminTipo ?? "NENHUM",
         valor: p.descontoAdminValor > 0 ? String(p.descontoAdminValor) : "",
       };
+      fretes[p.id] = p.valorFrete > 0 ? String(p.valorFrete) : "";
     }
     setDescontosDraft(drafts);
+    setFretesDraft(fretes);
   }, []);
 
   const carregarPedidos = useCallback(async () => {
@@ -288,6 +295,54 @@ export function PedidosModal({
     }
   }
 
+  async function handleSalvarFrete(pedidoId: number, valorOverride?: number) {
+    const raw = fretesDraft[pedidoId] ?? "";
+    const valorNum =
+      valorOverride !== undefined
+        ? valorOverride
+        : Number(raw.replace(",", ".") || "0");
+
+    if (!Number.isFinite(valorNum) || valorNum < 0) {
+      setErro("Informe um valor de frete válido (igual ou maior que zero).");
+      return;
+    }
+
+    setSalvandoFreteId(pedidoId);
+    setErro(null);
+
+    try {
+      const response = await fetch(`/api/pedidos/${pedidoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ valorFrete: valorNum }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(data.error || "Não foi possível salvar o frete.");
+        return;
+      }
+
+      const atualizado: PedidoDTO = data.pedido;
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? atualizado : p))
+      );
+      setFretesDraft((prev) => ({
+        ...prev,
+        [pedidoId]:
+          atualizado.valorFrete > 0 ? String(atualizado.valorFrete) : "",
+      }));
+      setFreteSalvoId(pedidoId);
+      setTimeout(() => {
+        setFreteSalvoId((curr) => (curr === pedidoId ? null : curr));
+      }, 2000);
+    } catch {
+      setErro("Erro de conexão ao salvar frete.");
+    } finally {
+      setSalvandoFreteId(null);
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -372,8 +427,15 @@ export function PedidosModal({
                   draftNum > 0
                 ? round2(Math.min(subtotalItens, draftNum))
                 : 0;
+            const freteDraftNum = Number(
+              (fretesDraft[pedido.id] ?? "").replace(",", ".") || "0"
+            );
+            const fretePreview =
+              Number.isFinite(freteDraftNum) && freteDraftNum > 0
+                ? round2(freteDraftNum)
+                : 0;
             const previewTotal = round2(
-              Math.max(0, subtotalItens - previewDesconto)
+              Math.max(0, subtotalItens - previewDesconto + fretePreview)
             );
 
             return (
@@ -747,12 +809,72 @@ export function PedidosModal({
                         <strong className="text-emerald-700">
                           -{formatCurrency(previewDesconto)}
                         </strong>{" "}
+                        {fretePreview > 0 && (
+                          <>
+                            • Frete:{" "}
+                            <strong className="text-aqua-700">
+                              +{formatCurrency(fretePreview)}
+                            </strong>{" "}
+                          </>
+                        )}
                         → Novo total:{" "}
                         <strong className="text-slate-800">
                           {formatCurrency(previewTotal)}
                         </strong>
                       </p>
                     )}
+
+                    {/* Controle de Frete para envio */}
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                        <Truck className="h-3.5 w-3.5 text-aqua-600" />
+                        Frete para envio (R$)
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.5"
+                          aria-label={`Valor do frete do pedido #${pedido.id}`}
+                          value={fretesDraft[pedido.id] ?? ""}
+                          onChange={(e) =>
+                            setFretesDraft((prev) => ({
+                              ...prev,
+                              [pedido.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="0,00"
+                          className="w-28 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 outline-none focus:border-aqua-500"
+                        />
+
+                        <button
+                          type="button"
+                          disabled={salvandoFreteId === pedido.id}
+                          onClick={() => void handleSalvarFrete(pedido.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-aqua-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-aqua-700 disabled:opacity-60"
+                        >
+                          {salvandoFreteId === pedido.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : freteSalvoId === pedido.id ? (
+                            <Check className="h-3 w-3" />
+                          ) : null}
+                          {freteSalvoId === pedido.id ? "Salvo!" : "Salvar"}
+                        </button>
+
+                        {pedido.valorFrete > 0 && (
+                          <button
+                            type="button"
+                            disabled={salvandoFreteId === pedido.id}
+                            onClick={() => void handleSalvarFrete(pedido.id, 0)}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            Zerar
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -762,6 +884,12 @@ export function PedidosModal({
                     <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
                       Total do pedido
                     </span>
+                    {pedido.valorFrete > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-aqua-50 px-2 py-0.5 text-[11px] font-semibold text-aqua-800">
+                        <Truck className="h-3 w-3" />
+                        Frete: +{formatCurrency(pedido.valorFrete)}
+                      </span>
+                    )}
                     {isAdmin && pedido.descontoAdminAplicado > 0 && (
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                         Desconto final: -

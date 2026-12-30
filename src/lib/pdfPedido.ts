@@ -8,6 +8,7 @@ export interface PedidoPdfInput {
   status?: StatusPedido;
   criadoEm: string;
   observacao?: string | null;
+  valorFrete?: number;
   valorTotal: number;
   descontoAdminTipo?: TipoDescontoAdmin;
   descontoAdminValor?: number;
@@ -29,13 +30,48 @@ function sanitizarNomeArquivo(texto: string): string {
     .slice(0, 60);
 }
 
+async function carregarLogoCircularPng(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Falha ao carregar logo"));
+      image.src = "/logo-aquarius.jpg";
+    });
+
+    const size = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    const minSide = Math.min(img.width, img.height);
+    const sx = (img.width - minSide) / 2;
+    const sy = (img.height - minSide) / 2;
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
 export async function gerarPdfPedido(
   pedido: PedidoPdfInput,
   options?: { mostrarDescontoFinal?: boolean }
 ): Promise<void> {
-  const [{ jsPDF }, autoTableModule] = await Promise.all([
+  const [{ jsPDF }, autoTableModule, logoPng] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
+    carregarLogoCircularPng(),
   ]);
   const autoTable = autoTableModule.default;
 
@@ -50,44 +86,35 @@ export async function gerarPdfPedido(
   const margin = 14;
   const contentWidth = pageWidth - margin * 2; // 182
 
-  // 1. Cabeçalho institucional limpo (sem número do pedido e sem status)
+  // 1. Cabeçalho institucional limpo com a logo oficial da Aquarius Piscicultura
   doc.setFillColor(31, 84, 102); // #1f5466
-  doc.rect(0, 0, pageWidth, 32, "F");
+  doc.rect(0, 0, pageWidth, 34, "F");
 
   // Filete decorativo aqua
   doc.setFillColor(76, 171, 190); // #4cabbe
-  doc.rect(0, 32, pageWidth, 1.8, "F");
+  doc.rect(0, 34, pageWidth, 1.8, "F");
 
-  // Emblema circular com silhueta estilizada de peixe
-  doc.setFillColor(42, 115, 137);
-  doc.circle(margin + 7, 16, 7, "F");
-  doc.setFillColor(217, 240, 243);
-  doc.ellipse(margin + 7.6, 16, 3.6, 2.2, "F");
-  doc.triangle(
-    margin + 4.3,
-    16,
-    margin + 2.1,
-    13.8,
-    margin + 2.1,
-    18.2,
-    "F"
-  );
-  doc.setFillColor(31, 84, 102);
-  doc.circle(margin + 9.4, 15.6, 0.55, "F");
+  if (logoPng) {
+    doc.addImage(logoPng, "PNG", margin, 6, 22, 22);
+  } else {
+    doc.setFillColor(42, 115, 137);
+    doc.circle(margin + 9, 17, 9, "F");
+  }
 
   // Nome da marca
+  const textX = margin + 26;
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(16.5);
-  doc.text("AQUARIUS PISCICULTURA", margin + 17.5, 15.2);
+  doc.setFontSize(17);
+  doc.text("AQUARIUS PISCICULTURA", textX, 16);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(9.5);
   doc.setTextColor(203, 232, 239);
-  doc.text("Pedido de Peixes Ornamentais", margin + 17.5, 21.2);
+  doc.text("Pedido de Peixes Ornamentais", textX, 22.5);
 
   // 2. Cartão de dados do cliente (somente Cliente e Data)
-  const cardY = 40;
+  const cardY = 42;
   const cardH = pedido.contatoCliente ? 23 : 18;
 
   doc.setFillColor(244, 249, 250);
@@ -230,59 +257,86 @@ export async function gerarPdfPedido(
   const mostrarDesconto =
     Boolean(options?.mostrarDescontoFinal) &&
     (pedido.descontoAdminAplicado ?? 0) > 0;
+  const valorFrete = Math.max(0, pedido.valorFrete ?? 0);
+  const mostrarFrete = valorFrete > 0;
+  const mostrarDetalhamento = mostrarDesconto || mostrarFrete;
 
-  const boxWidth = 86;
+  const linhasDetalhe: Array<{
+    label: string;
+    valor: string;
+    cor: [number, number, number];
+    bold?: boolean;
+  }> = [];
+
+  if (mostrarDetalhamento) {
+    linhasDetalhe.push({
+      label: "Subtotal dos peixes",
+      valor: formatCurrency(subtotalItens),
+      cor: [71, 85, 105],
+    });
+  }
+
+  if (mostrarDesconto) {
+    const labelDesc =
+      pedido.descontoAdminTipo === "PERCENTUAL" &&
+      (pedido.descontoAdminValor ?? 0) > 0
+        ? `Desconto (${pedido.descontoAdminValor}%)`
+        : "Desconto";
+    linhasDetalhe.push({
+      label: labelDesc,
+      valor: `-${formatCurrency(pedido.descontoAdminAplicado ?? 0)}`,
+      cor: [4, 120, 87],
+      bold: true,
+    });
+  }
+
+  if (mostrarFrete) {
+    linhasDetalhe.push({
+      label: "Frete para envio",
+      valor: formatCurrency(valorFrete),
+      cor: [31, 84, 102],
+      bold: true,
+    });
+  }
+
+  const boxWidth = 88;
   const boxX = pageWidth - margin - boxWidth;
-  const boxHeight = mostrarDesconto ? 33 : 18;
+  const detalhesHeight =
+    linhasDetalhe.length > 0 ? 5 + linhasDetalhe.length * 6.5 : 0;
+  const boxHeight = detalhesHeight + 16;
 
   if (currentY + boxHeight > pageHeight - 24) {
     doc.addPage();
     currentY = 18;
   }
 
-  if (mostrarDesconto) {
+  if (linhasDetalhe.length > 0) {
     doc.setFillColor(244, 249, 250);
     doc.setDrawColor(183, 225, 232);
     doc.setLineWidth(0.35);
     doc.roundedRect(boxX, currentY, boxWidth, boxHeight, 3, 3, "FD");
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text("Subtotal dos itens", boxX + 4.5, currentY + 7);
-    doc.text(
-      formatCurrency(subtotalItens),
-      boxX + boxWidth - 4.5,
-      currentY + 7,
-      { align: "right" }
-    );
+    linhasDetalhe.forEach((linha, idx) => {
+      const y = currentY + 6.8 + idx * 6.5;
+      doc.setFont("helvetica", linha.bold ? "bold" : "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(...linha.cor);
+      doc.text(linha.label, boxX + 4.5, y);
+      doc.text(linha.valor, boxX + boxWidth - 4.5, y, { align: "right" });
+    });
 
-    const labelDesc =
-      pedido.descontoAdminTipo === "PERCENTUAL" &&
-      (pedido.descontoAdminValor ?? 0) > 0
-        ? `Desconto (${pedido.descontoAdminValor}%)`
-        : "Desconto";
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(4, 120, 87);
-    doc.text(labelDesc, boxX + 4.5, currentY + 13.5);
-    doc.text(
-      `-${formatCurrency(pedido.descontoAdminAplicado ?? 0)}`,
-      boxX + boxWidth - 4.5,
-      currentY + 13.5,
-      { align: "right" }
-    );
-
+    const finalBarY = currentY + detalhesHeight;
     doc.setFillColor(31, 84, 102);
-    doc.roundedRect(boxX, currentY + 18, boxWidth, 15, 2.5, 2.5, "F");
+    doc.roundedRect(boxX, finalBarY, boxWidth, 16, 2.5, 2.5, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.5);
-    doc.text("VALOR FINAL", boxX + 4.5, currentY + 27);
+    doc.text("VALOR FINAL", boxX + 4.5, finalBarY + 9.8);
     doc.setFontSize(13);
     doc.text(
       formatCurrency(pedido.valorTotal),
       boxX + boxWidth - 4.5,
-      currentY + 27.3,
+      finalBarY + 10.2,
       { align: "right" }
     );
   } else {

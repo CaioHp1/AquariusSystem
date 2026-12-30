@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Fish, Lock, Mail, AlertCircle, Loader2 } from "lucide-react";
+import { Lock, Mail, AlertCircle, Loader2 } from "lucide-react";
 
 interface LoginFormProps {
   initialError?: string;
@@ -57,8 +57,13 @@ export function LoginForm({ initialError }: LoginFormProps) {
       <div className="relative w-full max-w-md">
         <div className="rounded-2xl border border-aqua-100 bg-white/95 p-8 shadow-xl shadow-aqua-950/5 backdrop-blur">
           <div className="mb-7 flex flex-col items-center text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-aqua-500 to-aqua-700 text-white shadow-md shadow-aqua-600/25">
-              <Fish className="h-7 w-7" />
+            <div className="mb-3 h-24 w-24 overflow-hidden rounded-full bg-slate-950 shadow-lg ring-4 ring-aqua-200/80">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-aquarius.jpg"
+                alt="Aquarius Piscicultura"
+                className="h-full w-full object-cover"
+              />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Aquarius Piscicultura
@@ -82,12 +87,12 @@ export function LoginForm({ initialError }: LoginFormProps) {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
+                className="mb-1.5 block text-base font-bold text-slate-800"
               >
                 E-mail
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
                 <input
                   id="email"
                   name="email"
@@ -96,8 +101,8 @@ export function LoginForm({ initialError }: LoginFormProps) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@aquarius.com"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+                  placeholder="seuemail@gmail.com"
+                  className="w-full rounded-xl border-2 border-slate-300 bg-white py-3 pl-11 pr-4 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-aqua-600 focus:ring-2 focus:ring-aqua-500/20"
                 />
               </div>
             </div>
@@ -105,12 +110,12 @@ export function LoginForm({ initialError }: LoginFormProps) {
             <div>
               <label
                 htmlFor="senha"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
+                className="mb-1.5 block text-base font-bold text-slate-800"
               >
                 Senha
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
                 <input
                   id="senha"
                   name="senha"
@@ -119,8 +124,8 @@ export function LoginForm({ initialError }: LoginFormProps) {
                   required
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-aqua-500 focus:ring-2 focus:ring-aqua-500/20"
+                  placeholder="Digite sua senha"
+                  className="w-full rounded-xl border-2 border-slate-300 bg-white py-3 pl-11 pr-4 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-aqua-600 focus:ring-2 focus:ring-aqua-500/20"
                 />
               </div>
             </div>
@@ -128,7 +133,7 @@ export function LoginForm({ initialError }: LoginFormProps) {
             <button
               type="submit"
               disabled={carregando}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-aqua-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-aqua-700 focus:outline-none focus:ring-2 focus:ring-aqua-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-aqua-700 px-4 py-3.5 text-base font-extrabold text-white shadow-sm transition hover:bg-aqua-800 focus:outline-none focus:ring-2 focus:ring-aqua-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {carregando ? (
                 <>

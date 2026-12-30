@@ -148,6 +148,11 @@ export const atualizarPedidoAdminSchema = z
       .min(0, "O desconto não pode ser negativo.")
       .max(100000, "Valor de desconto acima do limite.")
       .optional(),
+    valorFrete: z.coerce
+      .number({ invalid_type_error: "Valor de frete inválido." })
+      .min(0, "O valor do frete não pode ser negativo.")
+      .max(100000, "Valor de frete acima do limite.")
+      .optional(),
     itens: z
       .array(
         z.object({
@@ -170,6 +175,7 @@ export const atualizarPedidoAdminSchema = z
       data.status === undefined &&
       data.descontoAdminTipo === undefined &&
       data.descontoAdminValor === undefined &&
+      data.valorFrete === undefined &&
       data.itens === undefined
     ) {
       ctx.addIssue({

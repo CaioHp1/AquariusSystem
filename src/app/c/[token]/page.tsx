@@ -1,4 +1,4 @@
-import { Fish, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { calcularPrecoComDesconto, isLinkExpirado } from "@/lib/pricing";
 import { PublicCatalogoClient } from "@/components/PublicCatalogoClient";
@@ -39,8 +39,13 @@ export default async function PublicCatalogoPage({
             Este link não está mais ativo ou expirou. Entre em contato com o
             vendedor para receber um novo acesso.
           </p>
-          <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-aqua-700">
-            <Fish className="h-4 w-4" />
+          <div className="mt-6 inline-flex items-center gap-2 text-xs font-semibold text-aqua-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-aquarius.jpg"
+              alt="Aquarius Piscicultura"
+              className="h-7 w-7 rounded-full object-cover ring-1 ring-aqua-200"
+            />
             Aquarius Piscicultura
           </div>
         </div>

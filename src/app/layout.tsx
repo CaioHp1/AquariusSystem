@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   title: "Aquarius Piscicultura — Catálogo e Pedidos de Peixes Ornamentais",
   description:
     "Sistema para gerenciamento de catálogo e pedidos de peixes ornamentais.",
+  icons: {
+    icon: "/logo-aquarius.jpg",
+    apple: "/logo-aquarius.jpg",
+  },
 };
 
 export const viewport: Viewport = {

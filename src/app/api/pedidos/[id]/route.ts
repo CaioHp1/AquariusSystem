@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
 import { notificarAtualizacaoPedido } from "@/lib/email";
+import { formatCurrency } from "@/lib/format";
 import {
   atualizarPedidoAdminSchema,
   roundMoney,
@@ -51,6 +52,7 @@ export async function PATCH(
       status: novoStatus,
       descontoAdminTipo,
       descontoAdminValor,
+      valorFrete,
       itens: itensEditados,
     } = parsed.data;
 
@@ -81,7 +83,6 @@ export async function PATCH(
           idsMantidos.add(editItem.id);
         }
 
-        // Remove itens retirados pelo Admin
         const idsParaRemover = pedido.itens
           .filter((i) => !idsMantidos.has(i.id))
           .map((i) => i.id);
@@ -95,7 +96,6 @@ export async function PATCH(
           });
         }
 
-        // Atualiza quantidades alteradas
         for (const editItem of itensEditados) {
           const original = mapaExistentes.get(editItem.id)!;
           if (original.quantidade !== editItem.quantidade) {
@@ -116,6 +116,7 @@ export async function PATCH(
         descontoAdminTipo?: TipoDescontoAdmin;
         descontoAdminValor?: number;
         descontoAdminAplicado?: number;
+        valorFrete?: number;
         valorOriginal?: number;
         valorTotal?: number;
       } = {};
@@ -124,11 +125,12 @@ export async function PATCH(
         updateData.status = novoStatus;
       }
 
-      // 2. Recalcula totais quando itens ou desconto final forem alterados
+      // 2. Recalcula totais quando itens, desconto final ou frete forem alterados
       if (
         itensEditados !== undefined ||
         descontoAdminTipo !== undefined ||
-        descontoAdminValor !== undefined
+        descontoAdminValor !== undefined ||
+        valorFrete !== undefined
       ) {
         const valorOriginalRecalc = roundMoney(
           itensAtuais.reduce(
@@ -148,34 +150,35 @@ export async function PATCH(
         const valorInformado = roundMoney(
           descontoAdminValor ?? pedido.descontoAdminValor ?? 0
         );
+        const freteFinal = roundMoney(
+          Math.max(0, valorFrete !== undefined ? valorFrete : pedido.valorFrete)
+        );
 
-        updateData.valorOriginal = valorOriginalRecalc;
+        let descontoAplicado = 0;
+        let descontoTipoSalvo: TipoDescontoAdmin = "NENHUM";
+        let descontoValorSalvo = 0;
 
-        if (tipoFinal === "NENHUM" || valorInformado <= 0) {
-          updateData.descontoAdminTipo = "NENHUM";
-          updateData.descontoAdminValor = 0;
-          updateData.descontoAdminAplicado = 0;
-          updateData.valorTotal = subtotalItens;
-        } else if (tipoFinal === "PERCENTUAL") {
+        if (tipoFinal === "PERCENTUAL" && valorInformado > 0) {
           const pct = Math.min(100, Math.max(0, valorInformado));
-          const aplicado = roundMoney(subtotalItens * (pct / 100));
-          updateData.descontoAdminTipo = "PERCENTUAL";
-          updateData.descontoAdminValor = pct;
-          updateData.descontoAdminAplicado = aplicado;
-          updateData.valorTotal = roundMoney(
-            Math.max(0, subtotalItens - aplicado)
-          );
-        } else {
-          const aplicado = roundMoney(
+          descontoAplicado = roundMoney(subtotalItens * (pct / 100));
+          descontoTipoSalvo = "PERCENTUAL";
+          descontoValorSalvo = pct;
+        } else if (tipoFinal === "FIXO" && valorInformado > 0) {
+          descontoAplicado = roundMoney(
             Math.min(subtotalItens, Math.max(0, valorInformado))
           );
-          updateData.descontoAdminTipo = "FIXO";
-          updateData.descontoAdminValor = aplicado;
-          updateData.descontoAdminAplicado = aplicado;
-          updateData.valorTotal = roundMoney(
-            Math.max(0, subtotalItens - aplicado)
-          );
+          descontoTipoSalvo = "FIXO";
+          descontoValorSalvo = descontoAplicado;
         }
+
+        updateData.valorOriginal = valorOriginalRecalc;
+        updateData.descontoAdminTipo = descontoTipoSalvo;
+        updateData.descontoAdminValor = descontoValorSalvo;
+        updateData.descontoAdminAplicado = descontoAplicado;
+        updateData.valorFrete = freteFinal;
+        updateData.valorTotal = roundMoney(
+          Math.max(0, subtotalItens - descontoAplicado + freteFinal)
+        );
       }
 
       return tx.pedido.update({
@@ -223,6 +226,13 @@ export async function PATCH(
       descontoAdminValor !== undefined
     ) {
       mudancas.push("Desconto final atualizado");
+    }
+    if (valorFrete !== undefined) {
+      mudancas.push(
+        valorFrete > 0
+          ? `Frete definido em ${formatCurrency(valorFrete)}`
+          : "Frete removido"
+      );
     }
 
     await notificarAtualizacaoPedido(pedidoAtualizado, mudancas);

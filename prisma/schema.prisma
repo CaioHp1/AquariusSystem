@@ -74,6 +74,7 @@ model Pedido {
   descontoAdminTipo     String        @default("NENHUM") // "NENHUM" | "PERCENTUAL" | "FIXO"
   descontoAdminValor    Float         @default(0)
   descontoAdminAplicado Float         @default(0)
+  valorFrete            Float         @default(0)
   valorOriginal         Float
   valorTotal            Float
   observacao            String?

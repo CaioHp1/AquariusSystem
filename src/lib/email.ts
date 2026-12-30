@@ -10,6 +10,7 @@ export interface PedidoEmailPayload {
   status: string;
   criadoEm: Date | string;
   observacao?: string | null;
+  valorFrete?: number;
   valorTotal: number;
   descontoAdminAplicado?: number;
   linkCatalogo?: {
@@ -270,6 +271,14 @@ function montarHtmlPedido(params: {
             : ""
         }
 
+        ${
+          (pedido.valorFrete ?? 0) > 0
+            ? `<div style="margin-top:14px;padding:10px 14px;background:#f0f9fa;border:1px solid #b7e1e8;border-radius:8px;font-size:13px;color:#1f5466;">
+                 <strong>Frete para envio:</strong> ${formatCurrency(pedido.valorFrete ?? 0)}
+               </div>`
+            : ""
+        }
+
         <div style="margin-top:18px;padding:14px 16px;background:#1f5466;color:#ffffff;border-radius:10px;display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Valor Final: </span>
           <span style="font-size:20px;font-weight:700;margin-left:8px;">${formatCurrency(pedido.valorTotal)}</span>
@@ -300,6 +309,9 @@ function montarHtmlPedido(params: {
     "Itens:",
     linhasTexto,
     pedido.observacao ? `\nObservação: ${pedido.observacao}` : "",
+    (pedido.valorFrete ?? 0) > 0
+      ? `Frete para envio: ${formatCurrency(pedido.valorFrete ?? 0)}`
+      : "",
     `\nValor Final: ${formatCurrency(pedido.valorTotal)}`,
   ]
     .filter(Boolean)
