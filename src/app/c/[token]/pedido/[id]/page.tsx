@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   Fish,
+  MessageCircle,
   Phone,
   User as UserIcon,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import { decodePedidoRef } from "@/lib/orderRef";
 import { BotaoPdfPedido } from "@/components/BotaoPdfPedido";
 import type { StatusPedido } from "@/lib/validators";
 
@@ -33,11 +35,11 @@ export default async function PedidoPublicoConfirmacaoPage({
 }: {
   params: Promise<{ token: string; id: string }>;
 }) {
-  const { token, id: rawId } = await params;
-  const pedidoId = Number(rawId);
+  const { token, id: rawRef } = await params;
+  const pedidoId = decodePedidoRef(rawRef);
   const cleanToken = token.trim().toLowerCase();
 
-  if (!Number.isInteger(pedidoId) || pedidoId <= 0) {
+  if (!pedidoId) {
     notFound();
   }
 
@@ -67,6 +69,27 @@ export default async function PedidoPublicoConfirmacaoPage({
   }
 
   const status = pedido.status as StatusPedido;
+  const whatsappVendedor = (process.env.WHATSAPP_PHONE ?? "").replace(/\D/g, "");
+  const whatsappHref = whatsappVendedor
+    ? `https://wa.me/${whatsappVendedor}?text=${encodeURIComponent(
+        [
+          "Olá! Acabei de fazer um pedido na *Aquarius Piscicultura*:",
+          "",
+          `*Cliente:* ${pedido.nomeCliente}`,
+          pedido.contatoCliente ? `*Contato:* ${pedido.contatoCliente}` : "",
+          "",
+          "*Itens:*",
+          ...pedido.itens.map(
+            (item) =>
+              `• ${item.quantidade}x ${item.peixe.nome} — ${formatCurrency(item.quantidade * item.precoUnitario)}`
+          ),
+          pedido.observacao ? `\n*Observação:* ${pedido.observacao}` : "",
+          `\n*Valor Total:* ${formatCurrency(pedido.valorTotal)}`,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      )}`
+    : null;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-aqua-50 via-slate-50 to-cyan-100/40 px-3 py-6 sm:px-4 sm:py-10">
@@ -78,7 +101,7 @@ export default async function PedidoPublicoConfirmacaoPage({
               <CheckCircle2 className="h-7 w-7 text-white sm:h-8 sm:w-8" />
             </div>
             <h1 className="text-xl font-bold sm:text-2xl">
-              Pedido #{pedido.id} registrado!
+              Pedido registrado!
             </h1>
             <p className="mt-1 text-xs text-emerald-50 sm:text-sm">
               Obrigado, <strong>{pedido.nomeCliente}</strong>! Seu pedido foi
@@ -172,7 +195,18 @@ export default async function PedidoPublicoConfirmacaoPage({
 
             {/* Ações */}
             <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                {whatsappHref && (
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Enviar no WhatsApp
+                  </a>
+                )}
                 <BotaoPdfPedido
                   pedido={{
                     id: pedido.id,

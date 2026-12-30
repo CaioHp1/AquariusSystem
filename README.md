@@ -49,6 +49,9 @@ Aplicação web full-stack desenvolvida com **Next.js (App Router)**, **TypeScri
      - `SMTP_PASS` → sua **Senha de App** do Google (16 letras, gerada em *Conta Google → Segurança → Verificação em duas etapas → Senhas de app*)
      - `NOTIFY_EMAIL` → e-mail onde deseja receber os avisos (se omitir, envia automaticamente para os Admins com e-mail real)
    - *(Alternativa ao Gmail)*: `RESEND_API_KEY` (conta gratuita em [resend.com](https://resend.com))
+   - *(Para receber aviso de novos pedidos no WhatsApp grátis via CallMeBot)*:
+     - `WHATSAPP_PHONE` → seu WhatsApp com DDI + DDD (ex.: `5581999999999`)
+     - `CALLMEBOT_API_KEY` → chave obtida enviando `I allow callmebot to send me messages` para o número oficial do CallMeBot (`+34 644 37 67 94`)
    - *(Opcional)* `GEMINI_API_KEY` → se quiser leitura de fotos complexas com Gemini Vision.
 4. Clique em **Deploy** e aguarde ~1–2 minutos.
 

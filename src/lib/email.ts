@@ -64,22 +64,24 @@ export async function resolverDestinatariosAdmin(): Promise<string[]> {
     }
   }
 
-  // Também inclui e-mails reais de usuários ADMIN ativos cadastrados no sistema
-  try {
-    const admins = await prisma.usuario.findMany({
-      where: { perfil: "ADMIN", ativo: true },
-      select: { email: true },
-    });
+  // Se NOTIFY_EMAIL não foi definido, usa automaticamente e-mails reais dos Admins ativos no banco
+  if (lista.size === 0) {
+    try {
+      const admins = await prisma.usuario.findMany({
+        where: { perfil: "ADMIN", ativo: true },
+        select: { email: true },
+      });
 
-    const reais = admins
-      .map((a) => a.email.trim().toLowerCase())
-      .filter((email) => email && !email.endsWith("@aquarius.com"));
+      const reais = admins
+        .map((a) => a.email.trim().toLowerCase())
+        .filter((email) => email && !email.endsWith("@aquarius.com"));
 
-    for (const email of reais) {
-      lista.add(email);
+      for (const email of reais) {
+        lista.add(email);
+      }
+    } catch (err) {
+      console.warn("Não foi possível consultar e-mails de admins:", err);
     }
-  } catch (err) {
-    console.warn("Não foi possível consultar e-mails de admins:", err);
   }
 
   // Se ninguém foi definido mas SMTP_USER é um e-mail, usa o próprio SMTP_USER como fallback

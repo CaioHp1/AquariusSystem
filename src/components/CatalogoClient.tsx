@@ -327,7 +327,7 @@ export function CatalogoClient({
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               <div>
                 <p className="text-sm font-bold">
-                  Pedido #{ultimoPedido.id} enviado com sucesso!
+                  Pedido enviado com sucesso!
                 </p>
                 <p className="mt-0.5 text-xs text-emerald-800">
                   Total de {formatCurrency(ultimoPedido.valorTotal)} (

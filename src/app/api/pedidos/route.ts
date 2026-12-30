@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
 import { notificarNovoPedido } from "@/lib/email";
+import { notificarNovoPedidoWhatsApp } from "@/lib/whatsapp";
 import { criarPedidoSchema, roundMoney } from "@/lib/validators";
 
 class OrderBusinessError extends Error {
@@ -177,7 +178,10 @@ export async function POST(request: NextRequest) {
       });
     });
 
-    await notificarNovoPedido(pedidoCriado);
+    await Promise.allSettled([
+      notificarNovoPedido(pedidoCriado),
+      notificarNovoPedidoWhatsApp(pedidoCriado),
+    ]);
 
     return NextResponse.json({ pedido: pedidoCriado }, { status: 201 });
   } catch (error) {

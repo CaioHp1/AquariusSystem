@@ -389,7 +389,7 @@ export function PedidosModal({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-slate-900">
-                        Pedido #{pedido.id}
+                        {isAdmin ? `Pedido #${pedido.id}` : "Pedido"}
                       </span>
                       <span className="text-xs text-slate-400">•</span>
                       <span className="text-xs text-slate-500">

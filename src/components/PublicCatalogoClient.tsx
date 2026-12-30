@@ -153,7 +153,7 @@ export function PublicCatalogoClient({
         return;
       }
 
-      router.push(`/c/${link.token}/pedido/${data.pedido.id}`);
+      router.push(`/c/${link.token}/pedido/${data.pedidoRef}`);
     } catch {
       setErro("Erro de conexão ao enviar pedido. Tente novamente.");
       setEnviando(false);

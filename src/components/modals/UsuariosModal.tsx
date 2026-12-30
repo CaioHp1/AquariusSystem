@@ -7,6 +7,7 @@ import {
   Edit3,
   Loader2,
   Mail,
+  MessageCircle,
   Send,
   Shield,
   UserCheck,
@@ -29,6 +30,12 @@ interface StatusEmailInfo {
   destinatarios: string[];
 }
 
+interface StatusWhatsAppInfo {
+  configurado: boolean;
+  provedor: "callmebot" | "meta_cloud" | "webhook" | null;
+  telefone: string | null;
+}
+
 export function UsuariosModal({
   open,
   onClose,
@@ -42,9 +49,11 @@ export function UsuariosModal({
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [atualizandoId, setAtualizandoId] = useState<number | null>(null);
 
-  // Status de e-mail / teste
+  // Status de e-mail / WhatsApp / testes
   const [emailInfo, setEmailInfo] = useState<StatusEmailInfo | null>(null);
   const [testandoEmail, setTestandoEmail] = useState(false);
+  const [whatsInfo, setWhatsInfo] = useState<StatusWhatsAppInfo | null>(null);
+  const [testandoWhats, setTestandoWhats] = useState(false);
 
   // Campos do formulário (criar ou editar)
   const [nome, setNome] = useState("");
@@ -58,9 +67,10 @@ export function UsuariosModal({
     setCarregando(true);
     setErro(null);
     try {
-      const [resUsers, resEmail] = await Promise.all([
+      const [resUsers, resEmail, resWhats] = await Promise.all([
         fetch("/api/usuarios", { cache: "no-store" }),
         fetch("/api/admin/email-teste", { cache: "no-store" }),
+        fetch("/api/admin/whatsapp-teste", { cache: "no-store" }),
       ]);
 
       const dataUsers = await resUsers.json().catch(() => ({}));
@@ -73,6 +83,11 @@ export function UsuariosModal({
       if (resEmail.ok) {
         const dataEmail = await resEmail.json().catch(() => null);
         if (dataEmail) setEmailInfo(dataEmail);
+      }
+
+      if (resWhats.ok) {
+        const dataWhats = await resWhats.json().catch(() => null);
+        if (dataWhats) setWhatsInfo(dataWhats);
       }
     } catch {
       setErro("Erro de conexão ao carregar usuários.");
@@ -252,12 +267,37 @@ export function UsuariosModal({
     }
   }
 
+  async function handleTestarWhatsApp() {
+    setTestandoWhats(true);
+    setErro(null);
+    setSucesso(null);
+    try {
+      const response = await fetch("/api/admin/whatsapp-teste", {
+        method: "POST",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErro(
+          data.error || "Não foi possível enviar a mensagem de teste no WhatsApp."
+        );
+        return;
+      }
+      setSucesso(
+        data.message || "Mensagem de teste enviada para o seu WhatsApp!"
+      );
+    } catch {
+      setErro("Erro de conexão ao testar envio no WhatsApp.");
+    } finally {
+      setTestandoWhats(false);
+    }
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Usuários e Notificações por E-mail"
-      subtitle="Cadastre ou edite logins com e-mail real e receba avisos automáticos dos pedidos."
+      title="Usuários e Notificações"
+      subtitle="Gerencie logins e notificações automáticas por E-mail e WhatsApp."
       maxWidthClass="max-w-2xl"
     >
       {/* Card de status de Notificações por E-mail */}
@@ -312,6 +352,69 @@ export function UsuariosModal({
                 <Send className="h-3.5 w-3.5" />
               )}
               Testar e-mail
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Card de status de Notificações no WhatsApp */}
+      {whatsInfo && (
+        <div
+          className={`mb-4 rounded-2xl border p-3.5 ${
+            whatsInfo.configurado
+              ? "border-emerald-200 bg-emerald-50/70"
+              : "border-amber-200 bg-amber-50/70"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <MessageCircle
+                  className={`h-4 w-4 ${
+                    whatsInfo.configurado
+                      ? "text-emerald-600"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span>
+                  Notificações no WhatsApp:{" "}
+                  {whatsInfo.configurado
+                    ? `Ativas (${
+                        whatsInfo.provedor === "callmebot"
+                          ? "CallMeBot"
+                          : whatsInfo.provedor === "meta_cloud"
+                          ? "Meta Cloud"
+                          : "Webhook"
+                      })`
+                    : "Aguardando configuração"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-600">
+                {whatsInfo.configurado ? (
+                  <>
+                    Número configurado:{" "}
+                    <strong className="text-slate-800">
+                      {whatsInfo.telefone || "Webhook externo"}
+                    </strong>
+                  </>
+                ) : (
+                  "Configure WHATSAPP_PHONE e CALLMEBOT_API_KEY (grátis) nas variáveis de ambiente do .env e da Vercel."
+                )}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={testandoWhats || !whatsInfo.configurado}
+              onClick={() => void handleTestarWhatsApp()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {testandoWhats ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Testar WhatsApp
             </button>
           </div>
         </div>

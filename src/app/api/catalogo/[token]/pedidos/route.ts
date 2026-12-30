@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calcularPrecoComDesconto, isLinkExpirado } from "@/lib/pricing";
 import { notificarNovoPedido } from "@/lib/email";
+import { notificarNovoPedidoWhatsApp } from "@/lib/whatsapp";
+import { encodePedidoRef } from "@/lib/orderRef";
 import { criarPedidoPublicoSchema, roundMoney } from "@/lib/validators";
 
 class PublicOrderError extends Error {
@@ -165,9 +167,18 @@ export async function POST(
       });
     });
 
-    await notificarNovoPedido(pedidoCriado);
+    await Promise.allSettled([
+      notificarNovoPedido(pedidoCriado),
+      notificarNovoPedidoWhatsApp(pedidoCriado),
+    ]);
 
-    return NextResponse.json({ pedido: pedidoCriado }, { status: 201 });
+    return NextResponse.json(
+      {
+        pedido: pedidoCriado,
+        pedidoRef: encodePedidoRef(pedidoCriado.id),
+      },
+      { status: 201 }
+    );
   } catch (error) {
     if (error instanceof PublicOrderError) {
       return NextResponse.json(
